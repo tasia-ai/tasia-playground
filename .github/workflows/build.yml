@@ -85,7 +85,7 @@ jobs:
           : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
           [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
           shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.sha256)
+          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
@@ -125,6 +125,47 @@ jobs:
           ./source/scripts/package.ps1 -Exe source/target/release/tasia-viewer -Out Tasia-Viewer-linux-x64 -Source source
           tar -czf Tasia-Viewer-linux-x64.tar.gz Tasia-Viewer-linux-x64
           sha256sum Tasia-Viewer-linux-x64.tar.gz > Tasia-Viewer-linux-x64.tar.gz.sha256
+      # A single-file portable Linux build, next to the tar.gz: the folder
+      # package.ps1 made (exe, assets, licences, desktop entry and icon) goes
+      # under usr/bin, AppRun starts the viewer from there so the assets it
+      # reads next to the exe are found, and the desktop entry and the icon
+      # also sit at the AppDir root as appimagetool expects.
+      - name: Package AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          package=Tasia-Viewer-linux-x64
+          stage=Tasia-Viewer.AppDir
+          rm -rf "$stage"
+          mkdir -p "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/1024x1024/apps"
+          cp -a "$package/." "$stage/usr/bin/"
+          test -x "$stage/usr/bin/tasia-viewer"
+          test -f "$stage/usr/bin/tasia-viewer.desktop"
+          test -f "$stage/usr/bin/tasia-viewer.png"
+          install -m 0644 "$stage/usr/bin/tasia-viewer.desktop" "$stage/tasia-viewer.desktop"
+          install -m 0644 "$stage/usr/bin/tasia-viewer.png" "$stage/tasia-viewer.png"
+          install -m 0644 "$stage/usr/bin/tasia-viewer.desktop" "$stage/usr/share/applications/tasia-viewer.desktop"
+          install -m 0644 "$stage/usr/bin/tasia-viewer.png" "$stage/usr/share/icons/hicolor/1024x1024/apps/tasia-viewer.png"
+          cat > "$stage/AppRun" <<'APPRUN'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          cd "$HERE/usr/bin" || exit 1
+          exec "$HERE/usr/bin/tasia-viewer" "$@"
+          APPRUN
+          chmod 0755 "$stage/AppRun" "$stage/usr/bin/tasia-viewer"
+          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$package/aurora-install.json")"
+          test -n "$version"
+          appimage="Tasia-Viewer-v${version}-linux-x64.AppImage"
+          curl --fail --silent --show-error --location --retry 3 --output appimagetool.AppImage \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod 0755 appimagetool.AppImage
+          # The runners have no FUSE: unpack appimagetool with its own runtime
+          # (--appimage-extract needs no mount) and run the unpacked tool.
+          ./appimagetool.AppImage --appimage-extract > /dev/null
+          test -x squashfs-root/AppRun
+          ARCH=x86_64 ./squashfs-root/AppRun --no-appstream "$stage" "$appimage"
+          test -s "$appimage"
+          sha256sum "$appimage" > "$appimage.sha256"
       - name: Upload candidate to Tasia test storage
         if: inputs.upload
         shell: bash
@@ -137,7 +178,7 @@ jobs:
           : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
           [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
           shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.sha256)
+          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
@@ -197,7 +238,7 @@ jobs:
           : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
           [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
           shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.sha256)
+          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
@@ -257,7 +298,7 @@ jobs:
           : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
           [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
           shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.sha256)
+          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
