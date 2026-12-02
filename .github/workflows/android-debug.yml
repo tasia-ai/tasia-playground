@@ -18,10 +18,27 @@ jobs:
   android-debug:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            artifact: android-arm64-debug-experimental
+            target: aarch64-linux-android
+            clang: aarch64-linux-android
+            env_target: AARCH64_LINUX_ANDROID
+            env_cc: aarch64_linux_android
+          - abi: x86_64
+            artifact: android-x86_64-debug-experimental
+            target: x86_64-linux-android
+            clang: x86_64-linux-android
+            env_target: X86_64_LINUX_ANDROID
+            env_cc: x86_64_linux_android
     env:
       ANDROID_API: "26"
       ANDROID_NDK_VERSION: "27.2.12479018"
-      RUST_TARGET: aarch64-linux-android
+      RUST_TARGET: ${{ matrix.target }}
+      ANDROID_ABI: ${{ matrix.abi }}
 
     steps:
       - uses: actions/checkout@v7
@@ -68,29 +85,41 @@ jobs:
         run: |
           set -euo pipefail
           toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export CC_aarch64_linux_android="${toolchain}/aarch64-linux-android${ANDROID_API}-clang"
-          export CXX_aarch64_linux_android="${toolchain}/aarch64-linux-android${ANDROID_API}-clang++"
-          export AR_aarch64_linux_android="${toolchain}/llvm-ar"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
-          export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+          compiler="${toolchain}/${{ matrix.clang }}${ANDROID_API}-clang"
+          export "CC_${{ matrix.env_cc }}=${compiler}"
+          export "CXX_${{ matrix.env_cc }}=${compiler}++"
+          export "AR_${{ matrix.env_cc }}=${toolchain}/llvm-ar"
+          export "CARGO_TARGET_${{ matrix.env_target }}_LINKER=${compiler}"
+          export "CARGO_TARGET_${{ matrix.env_target }}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
           cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
           library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
           test -s "$library"
           "${toolchain}/llvm-readelf" --dyn-syms --wide "$library" | grep -E 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+ANativeActivity_onCreate$' > /dev/null
-          install -D "$library" packaging/android/app/src/main/jniLibs/arm64-v8a/libaurora_viewer.so
+          install -D "$library" "packaging/android/app/src/main/jniLibs/${ANDROID_ABI}/libaurora_viewer.so"
           if "${toolchain}/llvm-readelf" -d "$library" | grep 'Shared library: \[libc++_shared.so\]' > /dev/null; then
-            install -D "${toolchain}/../sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
-              packaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+            install -D "${toolchain}/../sysroot/usr/lib/${RUST_TARGET}/libc++_shared.so" \
+              "packaging/android/app/src/main/jniLibs/${ANDROID_ABI}/libc++_shared.so"
           fi
+
+      - name: Select APK ABI in the temporary checkout
+        working-directory: source
+        run: python3 ../scripts/select-android-abi.py "$ANDROID_ABI"
 
       - name: Assemble debug APK
         working-directory: source/packaging/android
         run: gradle :app:assembleDebug
 
+      - name: Verify packaged native library
+        working-directory: source/packaging/android
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$apk" | grep -F "lib/${ANDROID_ABI}/libaurora_viewer.so"
+
       - name: Upload experimental APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-arm64-debug-experimental
+          name: ${{ matrix.artifact }}
           path: source/packaging/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
