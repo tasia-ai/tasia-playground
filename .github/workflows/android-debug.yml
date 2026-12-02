@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref || 'fc8ddfcccab3c92f137633c038b81c2af2682d4f' }}
+          ref: ${{ inputs.source_ref || '53477ebdf1f9fda35486d2e9bca4156a993e274a' }}
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
