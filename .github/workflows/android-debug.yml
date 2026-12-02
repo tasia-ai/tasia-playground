@@ -41,6 +41,12 @@ jobs:
       ANDROID_ABI: ${{ matrix.abi }}
 
     steps:
+      - name: Check out playground build scripts
+        uses: actions/checkout@v7
+        with:
+          path: playground
+          persist-credentials: false
+
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
@@ -103,7 +109,7 @@ jobs:
 
       - name: Select APK ABI in the temporary checkout
         working-directory: source
-        run: python3 ../scripts/select-android-abi.py "$ANDROID_ABI"
+        run: python3 ../playground/scripts/select-android-abi.py "$ANDROID_ABI"
 
       - name: Assemble debug APK
         working-directory: source/packaging/android
