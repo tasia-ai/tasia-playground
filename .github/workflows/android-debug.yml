@@ -132,7 +132,15 @@ jobs:
       - name: Assemble debug APK
         if: ${{ !inputs.gles_foundation_check }}
         working-directory: source/packaging/android
-        run: gradle :app:assembleDebug
+        env:
+          GLES_DIAGNOSTIC: ${{ inputs.gles_diagnostic }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GLES_DIAGNOSTIC" == true ]]; then
+            args+=(-PglesDiagnostic=true)
+          fi
+          gradle :app:assembleDebug "${args[@]}"
 
       - name: Verify packaged native library
         if: ${{ !inputs.gles_foundation_check }}
