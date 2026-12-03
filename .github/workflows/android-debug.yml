@@ -1,15 +1,17 @@
 name: Android debug APK (experimental)
 
 on:
-  push:
-    branches:
-      - build/android-experimental
   workflow_dispatch:
     inputs:
       source_ref:
         description: Full source branch, tag or commit in tasia-ai/tasia-rust
         required: true
         type: string
+      gles_foundation_check:
+        description: Compile-check the disconnected experimental GLES foundation (no APK)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -85,9 +87,11 @@ jobs:
         working-directory: source
         run: rustup target add "$RUST_TARGET"
 
-      - name: Build experimental Android native library
+      - name: Build native library or check experimental GLES foundation
         working-directory: source
         shell: bash
+        env:
+          GLES_FOUNDATION_CHECK: ${{ inputs.gles_foundation_check }}
         run: |
           set -euo pipefail
           toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -97,6 +101,11 @@ jobs:
           export "AR_${{ matrix.env_cc }}=${toolchain}/llvm-ar"
           export "CARGO_TARGET_${{ matrix.env_target }}_LINKER=${compiler}"
           export "CARGO_TARGET_${{ matrix.env_target }}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
+          if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
+            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
+              --features aurora-render/experimental-gles-foundation
+            exit 0
+          fi
           cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
           library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
           test -s "$library"
@@ -108,14 +117,17 @@ jobs:
           fi
 
       - name: Select APK ABI in the temporary checkout
+        if: ${{ !inputs.gles_foundation_check }}
         working-directory: source
         run: python3 ../playground/scripts/select-android-abi.py "$ANDROID_ABI"
 
       - name: Assemble debug APK
+        if: ${{ !inputs.gles_foundation_check }}
         working-directory: source/packaging/android
         run: gradle :app:assembleDebug
 
       - name: Verify packaged native library
+        if: ${{ !inputs.gles_foundation_check }}
         working-directory: source/packaging/android
         run: |
           set -euo pipefail
@@ -123,6 +135,7 @@ jobs:
           unzip -l "$apk" | grep -F "lib/${ANDROID_ABI}/libaurora_viewer.so"
 
       - name: Upload experimental APK
+        if: ${{ !inputs.gles_foundation_check }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
