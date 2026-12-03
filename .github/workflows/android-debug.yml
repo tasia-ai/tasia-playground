@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      gles_diagnostic:
+        description: Build the offline GLES diagnostic APK instead of the viewer
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,6 +97,7 @@ jobs:
         shell: bash
         env:
           GLES_FOUNDATION_CHECK: ${{ inputs.gles_foundation_check }}
+          GLES_DIAGNOSTIC: ${{ inputs.gles_diagnostic }}
         run: |
           set -euo pipefail
           toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -101,12 +107,20 @@ jobs:
           export "AR_${{ matrix.env_cc }}=${toolchain}/llvm-ar"
           export "CARGO_TARGET_${{ matrix.env_target }}_LINKER=${compiler}"
           export "CARGO_TARGET_${{ matrix.env_target }}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
+          if [[ "$GLES_FOUNDATION_CHECK" == true && "$GLES_DIAGNOSTIC" == true ]]; then
+            echo "Choose either the check or the diagnostic APK, not both." >&2
+            exit 1
+          fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
             cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
               --features aurora-render/experimental-gles-foundation
             exit 0
           fi
-          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
+          features=()
+          if [[ "$GLES_DIAGNOSTIC" == true ]]; then
+            features=(--features android-gles-diagnostic)
+          fi
+          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET" "${features[@]}"
           library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
           test -s "$library"
           "${toolchain}/llvm-readelf" --dyn-syms --wide "$library" | grep -E 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+ANativeActivity_onCreate$' > /dev/null
@@ -138,7 +152,7 @@ jobs:
         if: ${{ !inputs.gles_foundation_check }}
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: ${{ matrix.artifact }}${{ inputs.gles_diagnostic && '-gles-diagnostic' || '' }}
           path: source/packaging/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
