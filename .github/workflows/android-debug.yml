@@ -17,12 +17,66 @@ on:
         required: false
         type: boolean
         default: false
+      gles_linux_tests:
+        description: Run focused Linux GLES foundation and arena unit tests only
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  gles-linux-tests:
+    if: ${{ inputs.gles_linux_tests }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+          fetch-depth: 0
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
+      - name: Install repository Rust toolchain
+        working-directory: source
+        run: rustup toolchain install --profile minimal --no-self-update
+      # The private source and raw compiler/test output never leave the runner.
+      # Only aggregate counts go into the public Actions log.
+      - name: Run focused workspace library tests
+        working-directory: source
+        shell: bash
+        run: |
+          set -uo pipefail
+          for filter in 'gles_foundation::' 'arena::tests::'; do
+            log="$(mktemp)"
+            if cargo test --workspace --lib --locked --features aurora-render/experimental-gles-foundation "$filter" >"$log" 2>&1; then
+              status=0
+            else
+              status=$?
+            fi
+            awk '/^test result: / {
+              for (i=1; i<=NF; i++) {
+                if ($i == "passed;") passed += $(i-1)
+                if ($i == "failed;") failed += $(i-1)
+                if ($i == "ignored;") ignored += $(i-1)
+              }
+            } END {printf "Aggregate: %d passed, %d failed, %d ignored\n", passed, failed, ignored; if (passed + failed == 0) exit 1}' "$log"
+            counts_status=$?
+            rm -f "$log"
+            if (( status != 0 || counts_status != 0 )); then
+              echo "Focused test run failed or selected no tests (details withheld)."
+              exit 1
+            fi
+          done
   android-debug:
+    if: ${{ !inputs.gles_linux_tests }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
