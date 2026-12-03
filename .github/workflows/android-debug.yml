@@ -35,12 +35,6 @@ jobs:
             clang: aarch64-linux-android
             env_target: AARCH64_LINUX_ANDROID
             env_cc: aarch64_linux_android
-          - abi: x86_64
-            artifact: android-x86_64-debug-experimental
-            target: x86_64-linux-android
-            clang: x86_64-linux-android
-            env_target: X86_64_LINUX_ANDROID
-            env_cc: x86_64_linux_android
     env:
       ANDROID_API: "26"
       ANDROID_NDK_VERSION: "27.2.12479018"
