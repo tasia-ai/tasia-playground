@@ -106,8 +106,8 @@ jobs:
             exit 1
           fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
-              --features aurora-render/experimental-gles-foundation
+            cargo check --locked -p aurora-render --lib --target "$RUST_TARGET" \
+              --features oli-gles
             exit 0
           fi
           features=()
