@@ -46,7 +46,7 @@ jobs:
       - name: Record source commit
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 3ad85673d3b6562fd9f2018009006b4029314f9e
+          test "$(git rev-parse HEAD)" = db5ab2e89cfb9c85b9e7f03f11d4c35db7454fd7
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare isolated offline diagnostic checkout
