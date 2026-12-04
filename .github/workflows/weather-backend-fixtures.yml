@@ -3,7 +3,7 @@ name: Weather backend synthetic fixtures
 on:
   push:
     branches:
-      - ci/weather-containment-review-20261204
+      - ci/weather-deployed-path-compat-20261204
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: fix/weather-containment-review-20261204
+          ref: fix/weather-deployed-path-compat-20261204
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse --short=9 HEAD)" = f1b3f9abd
+          test "$(git -C source rev-parse --short=9 HEAD)" = 76bd9d3ed
           mkdir -p source/backend/tests
           cp playground/tests/weather/*.php source/backend/tests/
           for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
