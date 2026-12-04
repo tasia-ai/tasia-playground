@@ -37,6 +37,8 @@ jobs:
           for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
             php -l "$file"
           done
-          php source/backend/tests/weather_store_test.php
-          php source/backend/tests/weather_auth_test.php
-          php source/backend/tests/weather_current_cli_test.php
+          result=0
+          php source/backend/tests/weather_store_test.php || result=1
+          php source/backend/tests/weather_auth_test.php || result=1
+          php source/backend/tests/weather_current_cli_test.php || result=1
+          exit "$result"
