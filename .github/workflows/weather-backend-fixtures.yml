@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: task/weather-backend-candidate-20261204
+          ref: f181756da900ffbae7b75afd9b49335fd49a660b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse HEAD)" = 77ca58a893c82d28b235b3cb9227a1d367bf7cd6
+          test "$(git -C source rev-parse HEAD)" = f181756da900ffbae7b75afd9b49335fd49a660b
           mkdir -p source/backend/tests
           cp playground/tests/weather/*.php source/backend/tests/
           for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
@@ -41,4 +41,5 @@ jobs:
           php source/backend/tests/weather_store_test.php || result=1
           php source/backend/tests/weather_auth_test.php || result=1
           php source/backend/tests/weather_current_cli_test.php || result=1
+          php source/backend/tests/weather_containment_test.php || result=1
           exit "$result"
