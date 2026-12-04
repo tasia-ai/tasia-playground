@@ -41,3 +41,20 @@ replace_once(
     '    // any viewer thread is started; no viewer code mutates it afterwards.\n'
     '    unsafe { std::env::set_var("AURORA_DEMO", "1") };\n',
 )
+
+client = Path("crates/aurora-net/src/lib.rs")
+replace_once(
+    client,
+    "        rt.spawn(async move {\n            while let Some(cmd) = cmd_rx.recv().await {",
+    "        rt.spawn(async move {\n            let _shared = shared;\n"
+    "            while let Some(cmd) = cmd_rx.recv().await {",
+)
+replace_once(
+    client,
+    "                    NetCommand::Login(req) => {\n"
+    "                        session::run_session(&shared, *req, &mut cmd_rx).await;\n"
+    "                    }",
+    "                    NetCommand::Login(_) => {\n"
+    '                        log::warn!("Offline diagnostic refuses grid login");\n'
+    "                    }",
+)
