@@ -18,7 +18,13 @@ replace_once(
 replace_once(
     root / "src/main/AndroidManifest.xml",
     '    <uses-permission android:name="android.permission.INTERNET" />\n',
-    "",
+    '    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />\n',
+)
+replace_once(
+    root / "src/main/AndroidManifest.xml",
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+    'xmlns:tools="http://schemas.android.com/tools">',
 )
 replace_once(
     root / "src/main/AndroidManifest.xml",
