@@ -3,7 +3,7 @@ name: Weather backend synthetic fixtures
 on:
   push:
     branches:
-      - ci/weather-deployed-path-compat-20261204
+      - ci/weather-parcel-uuid-pair-20261204
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: fix/weather-deployed-path-compat-20261204
+          ref: 6ee037c0c43d7f13f038656bf047f6850b964aed
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse --short=9 HEAD)" = 76bd9d3ed
+          test "$(git -C source rev-parse HEAD)" = 6ee037c0c43d7f13f038656bf047f6850b964aed
           mkdir -p source/backend/tests
           cp playground/tests/weather/*.php source/backend/tests/
           # The old fixture expected the intentionally removed containment check.
@@ -52,6 +52,8 @@ jobs:
           php source/backend/tests/weather_auth_test.php || result=1
           php source/backend/tests/weather_current_cli_test.php || result=1
           php source/backend/tests/weather_containment_test.php || result=1
+          php source/backend/tests/weather_parcel_pair_test.php || result=1
+          node source/backend/tests/weather_parcel_panel_test.js || result=1
           export TASIA_WEATHER_DATA_DIR="$(mktemp -d)"
           php -r '$d=require "source/backend/private/weather/store.php"; $p=tasia_weather_default_documents()["profiles"]; $p["profiles"]["clear"]["water"]=["state"=>2]; echo json_encode(["action"=>"save","kind"=>"profiles","document"=>$p]);' > /tmp/weather-invalid.json
           php -S 127.0.0.1:18765 -t source/backend/public > /tmp/weather-fixture-server.log 2>&1 &
