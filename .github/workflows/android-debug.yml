@@ -1,4 +1,4 @@
-name: Android Oli wind and water APK (experimental)
+name: Android Oli water offline diagnostic APK
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - abi: arm64-v8a
-            artifact: android-arm64-oli-wind-water
+            artifact: android-arm64-oli-water-offline-diagnostic
             target: aarch64-linux-android
             clang: aarch64-linux-android
             env_target: AARCH64_LINUX_ANDROID
@@ -48,6 +48,10 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = 3ad85673d3b6562fd9f2018009006b4029314f9e
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare isolated offline diagnostic checkout
+        working-directory: source
+        run: python3 ../playground/scripts/prepare-water-offline-diagnostic.py
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -109,7 +113,18 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$apk" | grep -F "lib/${ANDROID_ABI}/libaurora_viewer.so"
           aapt="${ANDROID_HOME}/build-tools/36.0.0/aapt"
-          "$aapt" dump badging "$apk" | grep -F "package: name='org.tasiaviewer.android'"
+          "$aapt" dump badging "$apk" | grep -F "package: name='org.tasiaviewer.android.wateroffline'"
+          "$aapt" dump permissions "$apk" | tee /tmp/water-offline-permissions.txt
+          if grep -F 'android.permission.INTERNET' /tmp/water-offline-permissions.txt; then
+            echo "Offline diagnostic unexpectedly requests INTERNET" >&2
+            exit 1
+          fi
+          "$aapt" dump xmltree "$apk" AndroidManifest.xml > /tmp/water-offline-manifest.txt
+          if grep -E 'sharedUserId|sharedUserLabel' /tmp/water-offline-manifest.txt; then
+            echo "Offline diagnostic must not use a shared Android UID" >&2
+            exit 1
+          fi
+          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload experimental APK
         uses: actions/upload-artifact@v4
