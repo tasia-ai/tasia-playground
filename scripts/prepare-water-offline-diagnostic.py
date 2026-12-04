@@ -14,8 +14,8 @@ brand = Path("packaging/android/tasia-brand.json")
 data = json.loads(brand.read_text(encoding="utf-8"))
 if data.get("android_package") != "org.tasiaviewer.android":
     raise SystemExit("Unexpected Android package")
-data["android_package"] = "org.tasiaviewer.android.wateroffline"
-data["app_name"] = "Tasia Water Offline Diagnostic"
+data["android_package"] = "org.tasiaviewer.android.waterfixture"
+data["app_name"] = "Tasia Water Fixture Offline"
 brand.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 manifest = Path("packaging/android/app/src/main/AndroidManifest.xml")
@@ -39,7 +39,10 @@ replace_once(
     '    // The isolated diagnostic starts the synthetic in-process demo, never login.\n'
     '    // SAFETY: this diagnostic sets the variable at the entry point, before\n'
     '    // any viewer thread is started; no viewer code mutates it afterwards.\n'
-    '    unsafe { std::env::set_var("AURORA_DEMO", "1") };\n',
+    '    unsafe {\n'
+    '        std::env::set_var("AURORA_DEMO", "1");\n'
+    '        std::env::set_var("AURORA_DEMO_WATER", "medium:shore");\n'
+    '    }\n',
 )
 
 client = Path("crates/aurora-net/src/lib.rs")

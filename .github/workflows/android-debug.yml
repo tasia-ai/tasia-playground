@@ -1,4 +1,4 @@
-name: Android Oli water offline diagnostic APK
+name: Android Oli water fixture offline diagnostic APK
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - abi: arm64-v8a
-            artifact: android-arm64-oli-water-offline-diagnostic
+            artifact: android-arm64-oli-water-fixture-offline-diagnostic
             target: aarch64-linux-android
             clang: aarch64-linux-android
             env_target: AARCH64_LINUX_ANDROID
@@ -113,7 +113,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$apk" | grep -F "lib/${ANDROID_ABI}/libaurora_viewer.so"
           aapt="${ANDROID_HOME}/build-tools/36.0.0/aapt"
-          "$aapt" dump badging "$apk" | grep -F "package: name='org.tasiaviewer.android.wateroffline'"
+          "$aapt" dump badging "$apk" | grep -F "package: name='org.tasiaviewer.android.waterfixture'"
           "$aapt" dump permissions "$apk" | tee /tmp/water-offline-permissions.txt
           if grep -F 'android.permission.INTERNET' /tmp/water-offline-permissions.txt; then
             echo "Offline diagnostic unexpectedly requests INTERNET" >&2
