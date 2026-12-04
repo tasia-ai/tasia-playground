@@ -1,0 +1,41 @@
+name: Weather backend synthetic fixtures
+
+on:
+  push:
+    branches:
+      - ci/weather-backend-fixtures-20261204
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: 77ca58a89
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-playground
+          ref: ci/weather-backend-fixtures-20261204
+          persist-credentials: false
+          path: playground
+      - name: PHP lint and isolated synthetic fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source/backend/tests
+          cp playground/tests/weather/*.php source/backend/tests/
+          for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
+            php -l "$file"
+          done
+          php source/backend/tests/weather_store_test.php
+          php source/backend/tests/weather_auth_test.php
+          php source/backend/tests/weather_current_cli_test.php
