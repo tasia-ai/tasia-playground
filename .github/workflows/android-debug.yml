@@ -8,10 +8,10 @@ on:
         required: true
         type: string
       gles_foundation_check:
-        description: Compile-check the disconnected experimental GLES foundation (no APK)
+        description: Compile-check the Android viewer with the Oli GLES feature (no APK)
         required: false
         type: boolean
-        default: false
+        default: true
       gles_diagnostic:
         description: Build the offline GLES diagnostic APK instead of the viewer
         required: false
@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-render --lib --target "$RUST_TARGET" \
+            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
               --features oli-gles
             exit 0
           fi
