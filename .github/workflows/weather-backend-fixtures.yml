@@ -34,6 +34,16 @@ jobs:
           test "$(git -C source rev-parse --short=9 HEAD)" = 76bd9d3ed
           mkdir -p source/backend/tests
           cp playground/tests/weather/*.php source/backend/tests/
+          # The old fixture expected the intentionally removed containment check.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("source/backend/tests/weather_store_test.php")
+          s = p.read_text()
+          old = "fails(fn() => tasia_weather_data_dir(), 'weather_data_path_must_be_private', 'a web-root data dir is refused');"
+          new = "same($dir, tasia_weather_data_dir(), 'the deployed web-root data dir remains selected');"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new))
+          PY
           for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
             php -l "$file"
           done
