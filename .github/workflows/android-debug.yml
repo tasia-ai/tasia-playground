@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       gles_foundation_check:
-        description: Compile-check the disconnected experimental GLES foundation (no APK)
+        description: Compile-check the Android viewer with default features (no APK)
         required: false
         type: boolean
         default: false
@@ -18,7 +18,7 @@ on:
         type: boolean
         default: false
       gles_linux_tests:
-        description: Run focused Linux GLES foundation and arena unit tests only
+        description: Run focused Linux water-train and sea-settings unit tests only
         required: false
         type: boolean
         default: false
@@ -54,9 +54,9 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          for filter in 'gles_foundation::' 'arena::tests::'; do
+            for filter in 'water_train::tests::' 'weather::sea::tests::'; do
             log="$(mktemp)"
-            if cargo test --workspace --lib --locked --features aurora-render/experimental-gles-foundation "$filter" >"$log" 2>&1; then
+            if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
             else
               status=$?
@@ -160,8 +160,7 @@ jobs:
             exit 1
           fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
-              --features aurora-render/experimental-gles-foundation
+            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET"
             exit 0
           fi
           features=()
