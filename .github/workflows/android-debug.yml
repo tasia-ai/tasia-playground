@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-            for filter in 'water_train::tests::' 'weather::sea::tests::'; do
+            for filter in 'water_train::tests::' 'weather::sea::tests::' 'shared_weather_offline::tests::'; do
             log="$(mktemp)"
             if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
