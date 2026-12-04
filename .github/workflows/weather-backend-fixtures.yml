@@ -3,7 +3,7 @@ name: Weather backend synthetic fixtures
 on:
   push:
     branches:
-      - ci/weather-backend-fixtures-20261204
+      - ci/weather-containment-review-20261204
   workflow_dispatch:
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: f181756da900ffbae7b75afd9b49335fd49a660b
+          ref: fix/weather-containment-review-20261204
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse HEAD)" = f181756da900ffbae7b75afd9b49335fd49a660b
+          test "$(git -C source rev-parse --short=9 HEAD)" = f1b3f9abd
           mkdir -p source/backend/tests
           cp playground/tests/weather/*.php source/backend/tests/
           for file in source/backend/private/weather/*.php source/backend/public/viewer/weather/*.php source/backend/tests/*.php; do
@@ -42,4 +42,14 @@ jobs:
           php source/backend/tests/weather_auth_test.php || result=1
           php source/backend/tests/weather_current_cli_test.php || result=1
           php source/backend/tests/weather_containment_test.php || result=1
+          export TASIA_WEATHER_DATA_DIR="$(mktemp -d)"
+          php -r '$d=require "source/backend/private/weather/store.php"; $p=tasia_weather_default_documents()["profiles"]; $p["profiles"]["clear"]["water"]=["state"=>2]; echo json_encode(["action"=>"save","kind"=>"profiles","document"=>$p]);' > /tmp/weather-invalid.json
+          php -S 127.0.0.1:18765 -t source/backend/public > /tmp/weather-fixture-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -rf "$TASIA_WEATHER_DATA_DIR" /tmp/weather-invalid.json /tmp/weather-fixture-server.log' EXIT
+          for n in {1..20}; do curl -s -o /dev/null http://127.0.0.1:18765/viewer/weather/admin.php?action=status && break; sleep 1; done
+          status=$(curl -s -o /tmp/weather-response.json -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @/tmp/weather-invalid.json http://127.0.0.1:18765/viewer/weather/admin.php)
+          test "$status" = 400 || result=1
+          php -r '$r=json_decode(file_get_contents("/tmp/weather-response.json"), true); exit(($r["error"] ?? "") === "invalid_document" ? 0 : 1);' || result=1
+          rm -f /tmp/weather-response.json
           exit "$result"
