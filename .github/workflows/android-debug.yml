@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: feat/oli-gles-port-20261204
+          ref: 0a987dfd6806f9d56dd3820a64e8b8d9b77c8419
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -45,7 +45,7 @@ jobs:
       - name: Record source commit
         working-directory: source
         run: |
-          test "$(git rev-parse --short=9 HEAD)" = a642a1e08
+          test "$(git rev-parse HEAD)" = 0a987dfd6806f9d56dd3820a64e8b8d9b77c8419
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce isolated offline probe in temporary checkout
