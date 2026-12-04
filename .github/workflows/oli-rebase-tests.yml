@@ -1,0 +1,49 @@
+name: Oli GLES indexed draw tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: db5ab2e89cfb9c85b9e7f03f11d4c35db7454fd7
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+          fetch-depth: 0
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
+      - name: Install repository Rust toolchain
+        working-directory: source
+        run: rustup toolchain install --profile minimal --no-self-update
+      - name: Run focused workspace library tests
+        working-directory: source
+        shell: bash
+        run: |
+          set -uo pipefail
+          log="$(mktemp)"
+          if cargo test --workspace --lib --locked 'glow_backend::' >"$log" 2>&1; then
+            status=0
+          else
+            status=$?
+          fi
+          awk '/^test result: / {
+            for (i=1; i<=NF; i++) {
+              if ($i == "passed;") passed += $(i-1)
+              if ($i == "failed;") failed += $(i-1)
+              if ($i == "ignored;") ignored += $(i-1)
+            }
+          } END {printf "Aggregate: %d passed, %d failed, %d ignored\n", passed, failed, ignored; if (passed + failed == 0) exit 1}' "$log"
+          counts_status=$?
+          rm -f "$log"
+          if (( status != 0 || counts_status != 0 )); then
+            echo "Focused test run failed or selected no tests (details withheld)."
+            exit 1
+          fi
