@@ -1,144 +1,76 @@
-name: Android debug APK (experimental)
-
+name: Android login security checks
 on:
   workflow_dispatch:
-    inputs:
-      source_ref:
-        description: Full source branch, tag or commit in tasia-ai/tasia-rust
-        required: true
-        type: string
-      gles_foundation_check:
-        description: Compile-check the disconnected experimental GLES foundation (no APK)
-        required: false
-        type: boolean
-        default: false
-
 permissions:
   contents: read
-
 jobs:
-  android-debug:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - abi: arm64-v8a
-            artifact: android-arm64-debug-experimental
-            target: aarch64-linux-android
-            clang: aarch64-linux-android
+          - target: aarch64-linux-android
             env_target: AARCH64_LINUX_ANDROID
             env_cc: aarch64_linux_android
-          - abi: x86_64
-            artifact: android-x86_64-debug-experimental
-            target: x86_64-linux-android
-            clang: x86_64-linux-android
+          - target: x86_64-linux-android
             env_target: X86_64_LINUX_ANDROID
             env_cc: x86_64_linux_android
-    env:
-      ANDROID_API: "26"
-      ANDROID_NDK_VERSION: "27.2.12479018"
-      RUST_TARGET: ${{ matrix.target }}
-      ANDROID_ABI: ${{ matrix.abi }}
-
     steps:
-      - name: Check out playground build scripts
-        uses: actions/checkout@v7
-        with:
-          path: playground
-          persist-credentials: false
-
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref || '53477ebdf1f9fda35486d2e9bca4156a993e274a' }}
+          ref: 52b06ec12
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
-          fetch-depth: 0
-
-      - name: Record source commit
+      - name: Record source
         working-directory: source
-        run: git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
-
-      - name: Install Android SDK and NDK
-        shell: bash
+        run: git rev-parse HEAD
+      - name: Install Android NDK and Rust target
+        working-directory: source
         run: |
           set -euo pipefail
-          : "${ANDROID_HOME:?The runner must provide the Android SDK}"
           sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
-          test -n "$sdkmanager"
-          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
-
-      - name: Install the repository Rust toolchain target
-        working-directory: source
-        run: rustup target add "$RUST_TARGET"
-
-      - name: Build native library or check experimental GLES foundation
+          "$sdkmanager" "ndk;27.2.12479018"
+          rustup target add "${{ matrix.target }}"
+      - name: Check Android viewer default features
         working-directory: source
         shell: bash
-        env:
-          GLES_FOUNDATION_CHECK: ${{ inputs.gles_foundation_check }}
         run: |
           set -euo pipefail
-          toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          compiler="${toolchain}/${{ matrix.clang }}${ANDROID_API}-clang"
+          toolchain="${ANDROID_HOME}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          compiler="${toolchain}/${{ matrix.target }}26-clang"
           export "CC_${{ matrix.env_cc }}=${compiler}"
           export "CXX_${{ matrix.env_cc }}=${compiler}++"
           export "AR_${{ matrix.env_cc }}=${toolchain}/llvm-ar"
           export "CARGO_TARGET_${{ matrix.env_target }}_LINKER=${compiler}"
           export "CARGO_TARGET_${{ matrix.env_target }}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384"
-          if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
-              --features aurora-render/experimental-gles-foundation
-            exit 0
-          fi
-          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
-          library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
-          test -s "$library"
-          "${toolchain}/llvm-readelf" --dyn-syms --wide "$library" | grep -E 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+ANativeActivity_onCreate$' > /dev/null
-          install -D "$library" "packaging/android/app/src/main/jniLibs/${ANDROID_ABI}/libaurora_viewer.so"
-          if "${toolchain}/llvm-readelf" -d "$library" | grep 'Shared library: \[libc++_shared.so\]' > /dev/null; then
-            install -D "${toolchain}/../sysroot/usr/lib/${RUST_TARGET}/libc++_shared.so" \
-              "packaging/android/app/src/main/jniLibs/${ANDROID_ABI}/libc++_shared.so"
-          fi
-
-      - name: Select APK ABI in the temporary checkout
-        if: ${{ !inputs.gles_foundation_check }}
+          cargo check --locked -p aurora-viewer --lib --target "${{ matrix.target }}"
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: 52b06ec12
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+      - name: Record source
         working-directory: source
-        run: python3 ../playground/scripts/select-android-abi.py "$ANDROID_ABI"
-
-      - name: Assemble debug APK
-        if: ${{ !inputs.gles_foundation_check }}
-        working-directory: source/packaging/android
-        run: gradle :app:assembleDebug
-
-      - name: Verify packaged native library
-        if: ${{ !inputs.gles_foundation_check }}
-        working-directory: source/packaging/android
+        run: git rev-parse HEAD
+      - name: Install Linux build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
+      - name: Synthetic network security tests
+        working-directory: source
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          unzip -l "$apk" | grep -F "lib/${ANDROID_ABI}/libaurora_viewer.so"
-
-      - name: Upload experimental APK
-        if: ${{ !inputs.gles_foundation_check }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: source/packaging/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
+          cargo test --locked --workspace sim_tls::tests
+          cargo test --locked --workspace login::tests
+      - name: Inspect crash reporting build exclusions
+        working-directory: source
+        run: |
+          rg -n -i 'crashlytics|firebase|google.services' packaging/android codemagic.yaml
