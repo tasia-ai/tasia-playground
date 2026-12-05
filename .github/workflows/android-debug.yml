@@ -1,4 +1,4 @@
-name: Android login security checks
+name: Android HTTP consent checks
 on:
   workflow_dispatch:
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 52b06ec12d903cb7cb8801bad4dcb487013817c3
+          ref: a2cdb4fe4
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 52b06ec12d903cb7cb8801bad4dcb487013817c3
+          ref: a2cdb4fe4
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
