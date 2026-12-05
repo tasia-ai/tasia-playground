@@ -55,12 +55,17 @@ jobs:
         run: |
           set -uo pipefail
           for filter in 'tasia_gallery::tests::' 'glow_backend::scene::index_tests::' 'arena::tests::'; do
+            echo "Running focused filter: $filter"
             log="$(mktemp)"
+            (while sleep 60; do echo "Focused test run still active."; done) &
+            heartbeat=$!
             if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
             else
               status=$?
             fi
+            kill "$heartbeat" 2>/dev/null || true
+            wait "$heartbeat" 2>/dev/null || true
             awk '/^test result: / {
               for (i=1; i<=NF; i++) {
                 if ($i == "passed;") passed += $(i-1)
