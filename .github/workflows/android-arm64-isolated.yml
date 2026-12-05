@@ -2,8 +2,6 @@ name: Android ARM64 isolated debug APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [build/android-httpconsent-arm64-20261205]
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: a2cdb4fe407801d2cfd89dd9055f109c38155f44
+          ref: d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -28,7 +26,7 @@ jobs:
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = a2cdb4fe407801d2cfd89dd9055f109c38155f44
+          test "$(git rev-parse HEAD)" = d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@v5
         with:
@@ -72,7 +70,7 @@ jobs:
       - name: Set isolated application identity
         working-directory: source
         run: |
-          printf '%s\n' '{"app_name":"Tasia HTTP Consent Test","android_package":"ai.tasia.viewer.httpconsent","icons":{"android_res_dir":"packaging/android/tasia-res"}}' > "$RUNNER_TEMP/android-brand.json"
+          printf '%s\n' '{"app_name":"Tasia Picker Test","android_package":"ai.tasia.viewer.picker.d2e2915","icons":{"android_res_dir":"packaging/android/tasia-res"}}' > "$RUNNER_TEMP/android-brand.json"
           echo "AURORA_BRAND_CONFIG=$RUNNER_TEMP/android-brand.json" >> "$GITHUB_ENV"
       - name: Check Gradle dependencies and assemble
         working-directory: source/packaging/android
@@ -88,7 +86,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           buildtools="${ANDROID_HOME}/build-tools/36.0.0"
           "$buildtools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.tasia.viewer.httpconsent'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.tasia.viewer.picker.d2e2915'" "$RUNNER_TEMP/badging.txt"
           grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/badging.txt"
           "$buildtools/zipalign" -c -P 16 -v 4 "$apk"
           export READELF="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
@@ -118,7 +116,33 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64-httpconsent-debug-a2cdb4f
+          name: android-arm64-picker-debug-d2e2915
           path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare checksum
+        working-directory: source/packaging/android/app/build/outputs/apk/debug
+        run: |
+          cp app-debug.apk Tasia-Viewer-picker-d2e2915-arm64-debug.apk
+          sha256sum Tasia-Viewer-picker-d2e2915-arm64-debug.apk > Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256
+          cat Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256
+      - name: Upload verified APK and checksum to test storage
+        shell: bash
+        env:
+          STORAGE_URL: ${{ secrets.STORAGE_URL }}
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "${STORAGE_URL:-}" && test -n "${STORAGE_TOKEN:-}" || { echo 'Storage configuration missing.' >&2; exit 1; }
+          cd "$GITHUB_WORKSPACE/source/packaging/android/app/build/outputs/apk/debug"
+          for filename in Tasia-Viewer-picker-d2e2915-arm64-debug.apk Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
+              -H "Authorization: Bearer $STORAGE_TOKEN" \
+              -H 'X-Storage-Branch: beta' \
+              -H 'X-Storage-Product: Tasia-Viewer' \
+              --upload-file "$filename" \
+              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$filename")" || { echo 'Storage upload failed.' >&2; exit 1; }
+            [[ "$status" =~ ^2[0-9][0-9]$ ]] || { echo 'Storage upload returned a non-success status.' >&2; exit 1; }
+          done
+          echo 'Verified APK and checksum uploaded to test storage.'
