@@ -100,8 +100,12 @@ jobs:
               assert all(n.startswith("lib/arm64-v8a/") for n in libs), libs
               for entry in apk.infolist():
                   data = apk.read(entry)
-                  if re.search(rb"firebase|crashlytics", entry.filename.encode() + b"\n" + data, re.I):
-                      raise SystemExit("Firebase or Crashlytics marker in " + entry.filename)
+                  matches = re.findall(rb"[A-Za-z0-9_/$.;-]*(?:firebase|crashlytics)[A-Za-z0-9_/$.;-]*", data, re.I)
+                  if matches or re.search(r"firebase|crashlytics", entry.filename, re.I):
+                      print("Firebase or Crashlytics marker in", entry.filename)
+                      for match in sorted(set(matches))[:20]:
+                          print(match[:200].decode("ascii", "replace"))
+                      raise SystemExit(1)
               with tempfile.TemporaryDirectory() as temp:
                   for name in libs:
                       path = pathlib.Path(temp) / pathlib.Path(name).name
