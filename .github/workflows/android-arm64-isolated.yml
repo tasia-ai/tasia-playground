@@ -72,7 +72,7 @@ jobs:
       - name: Set isolated application identity
         working-directory: source
         run: |
-          printf '%s\n' '{"app_name":"Tasia ARM64 Test","android_package":"ai.tasia.viewer.arm64test"}' > "$RUNNER_TEMP/android-brand.json"
+          printf '%s\n' '{"app_name":"Tasia ARM64 Test","android_package":"ai.tasia.viewer.arm64test","icons":{"android_res_dir":"packaging/android/tasia-res"}}' > "$RUNNER_TEMP/android-brand.json"
           echo "AURORA_BRAND_CONFIG=$RUNNER_TEMP/android-brand.json" >> "$GITHUB_ENV"
       - name: Check Gradle dependencies and assemble
         working-directory: source/packaging/android
