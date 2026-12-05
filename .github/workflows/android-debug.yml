@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          for filter in 'tasia_gallery::tests::'; do
+          for filter in 'tasia_gallery::tests::' 'glow_backend::scene::index_tests::' 'arena::tests::'; do
             log="$(mktemp)"
             if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
@@ -160,7 +160,15 @@ jobs:
             exit 1
           fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET"
+            log="$(mktemp)"
+            if cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" >"$log" 2>&1; then
+              echo "Android ARM64 default compile check passed."
+              rm -f "$log"
+            else
+              echo "Android ARM64 default compile check failed (details withheld)."
+              rm -f "$log"
+              exit 1
+            fi
             exit 0
           fi
           features=()
