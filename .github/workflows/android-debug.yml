@@ -69,6 +69,20 @@ jobs:
               }
             } END {printf "Aggregate: %d passed, %d failed, %d ignored\n", passed, failed, ignored; if (passed + failed == 0) exit 1}' "$log"
             counts_status=$?
+            if (( status != 0 || counts_status != 0 )); then
+              echo "Sanitized diagnostics (counts and compiler error codes only):"
+              awk '
+                /^error\[E[0-9][0-9][0-9][0-9]\]:/ { code=substr($0, 7, 5); codes[code]++ }
+                /^error: could not compile / { compile_errors++ }
+                /^error: test failed/ { test_errors++ }
+                /No space left on device/ { disk_errors++ }
+                END {
+                  for (code in codes) printf "compiler %s: %d\n", code, codes[code]
+                  printf "compile failures: %d; test runner failures: %d; disk-full indications: %d\n", compile_errors, test_errors, disk_errors
+                }
+              ' "$log"
+              printf "cargo exit status: %d; aggregate status: %d\n" "$status" "$counts_status"
+            fi
             rm -f "$log"
             if (( status != 0 || counts_status != 0 )); then
               echo "Focused test run failed or selected no tests (details withheld)."
