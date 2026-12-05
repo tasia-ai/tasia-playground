@@ -12,12 +12,19 @@ on:
         required: false
         type: boolean
         default: false
+      upload_existing_only:
+        description: Upload the pinned verified APK without building
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   android-debug:
+    if: ${{ !inputs.upload_existing_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -142,3 +149,52 @@ jobs:
           path: source/packaging/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  upload:
+    if: ${{ inputs.upload_existing_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify pinned workflow run succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47518432908" \
+            --jq 'select(.status == "completed" and .conclusion == "success" and .head_sha == "b4ae79b58a610c7cfd1b2a6e44a5699d658eddaf") | .id' \
+            > "$RUNNER_TEMP/verified-run"
+          test "$(cat "$RUNNER_TEMP/verified-run")" = 47518432908
+      - uses: actions/download-artifact@v5
+        with:
+          name: android-arm64-httpconsent-debug-a2cdb4f
+          run-id: 47518432908
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/existing-apk
+      - name: Verify APK digest and prepare checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/existing-apk"
+          echo '65a96b2b8ebfcab07d8ed5533229a6148cbc6d1bd25a22a1206f1d54784e7a02  app-debug.apk' | sha256sum --check
+          cp app-debug.apk Tasia-Viewer-android-arm64-debug.apk
+          sha256sum Tasia-Viewer-android-arm64-debug.apk > Tasia-Viewer-android-arm64-debug.apk.sha256
+      - name: Upload verified APK and checksum to test storage
+        shell: bash
+        env:
+          STORAGE_URL: ${{ secrets.STORAGE_URL }}
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "${STORAGE_URL:-}" && test -n "${STORAGE_TOKEN:-}" || { echo 'Storage configuration missing.' >&2; exit 1; }
+          cd "$RUNNER_TEMP/existing-apk"
+          for filename in Tasia-Viewer-android-arm64-debug.apk Tasia-Viewer-android-arm64-debug.apk.sha256; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
+              -H "Authorization: Bearer $STORAGE_TOKEN" \
+              -H 'X-Storage-Branch: beta' \
+              -H 'X-Storage-Product: Tasia-Viewer' \
+              --upload-file "$filename" \
+              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$filename")" || { echo 'Storage upload failed.' >&2; exit 1; }
+            [[ "$status" =~ ^2[0-9][0-9]$ ]] || { echo 'Storage upload returned a non-success status.' >&2; exit 1; }
+          done
+          echo 'Verified APK and checksum uploaded to test storage.'
