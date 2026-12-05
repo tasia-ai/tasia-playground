@@ -1,7 +1,7 @@
-name: Session command checks and Android ARM64
+name: Android ARM64 and chat scale tags consent checks
 on:
   push:
-    branches: [ci/session-command-check-20261205]
+    branches: [ci/android-chat-scale-tags-20261205]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,14 +13,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 7f80fde6291ea8036bda557ebcd0b7997ca3df02
+          ref: 0c5100908c92fdf1c55e9b47de5703e182bd1b18
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 7f80fde6291ea8036bda557ebcd0b7997ca3df02
+          test "$(git rev-parse HEAD)" = 0c5100908c92fdf1c55e9b47de5703e182bd1b18
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
       - name: Install Android NDK and Rust target
         working-directory: source
@@ -41,7 +41,7 @@ jobs:
           export AR_aarch64_linux_android="${toolchain}/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$compiler"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
-          cargo build --locked -p aurora-viewer --lib --target aarch64-linux-android
+          if cargo build --locked -p aurora-viewer --lib --target aarch64-linux-android > /tmp/private-build.log 2>&1; then echo "Android ARM64 build passed"; else echo "Android ARM64 build failed (details withheld)"; exit 1; fi
           test -s target/aarch64-linux-android/debug/libaurora_viewer.so
   focused-tests:
     runs-on: ubuntu-latest
@@ -50,24 +50,36 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 7f80fde6291ea8036bda557ebcd0b7997ca3df02
+          ref: 0c5100908c92fdf1c55e9b47de5703e182bd1b18
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 7f80fde6291ea8036bda557ebcd0b7997ca3df02
+          test "$(git rev-parse HEAD)" = 0c5100908c92fdf1c55e9b47de5703e182bd1b18
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
       - name: Install Linux system libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
-      - name: Run focused command dispatch and prompt tests
+      - name: Run focused chat, scale and tags consent tests
         working-directory: source
         run: |
-          set -euo pipefail
-          cargo test --workspace --locked session_chat_routes_to_confirmation_without_network_output
-          cargo test --workspace --locked session_route_leaves_other_chat_and_script_channels_alone
-          cargo test --workspace --locked session_commands_are_local_even_when_commands_are_disabled
-          cargo test --workspace --locked ui::exit::tests
+          set -uo pipefail
+          failed=0
+          for filter in 'app::chat_commands::' 'scale' 'world::staff::'; do
+            log="$(mktemp)"
+            echo "Running filter: $filter"
+            if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then status=0; else status=$?; fi
+            awk '/^test result: / {
+              for (i=1; i<=NF; i++) {
+                if ($i == "passed;") passed += $(i-1)
+                if ($i == "failed;") failed += $(i-1)
+                if ($i == "ignored;") ignored += $(i-1)
+              }
+            } END {printf "Aggregate: %d passed, %d failed, %d ignored\n", passed, failed, ignored; if (passed + failed == 0) exit 1}' "$log" || failed=1
+            rm -f "$log"
+            if (( status != 0 )); then echo "Test filter failed (details withheld)"; failed=1; fi
+          done
+          exit "$failed"
