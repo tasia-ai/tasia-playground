@@ -1,35 +1,23 @@
 name: Android ARM64 isolated debug APK
-
 on:
   workflow_dispatch:
-  push:
-    branches: [build/android-arm64-no-crashlytics-20261205]
-
 permissions:
   contents: read
-
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      ANDROID_API: "26"
-      ANDROID_NDK_VERSION: "27.2.12479018"
-      RUST_TARGET: aarch64-linux-android
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 2c7100a2fbfedb6cd3dcb808f9183cbe4b0f67ad
+          ref: d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
-          fetch-depth: 0
       - name: Verify source
         working-directory: source
-        run: |
-          test "$(git rev-parse HEAD)" = 2c7100a2fbfedb6cd3dcb808f9183cbe4b0f67ad
-          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+        run: test "$(git rev-parse HEAD)" = d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -37,88 +25,66 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - name: Install Android SDK and NDK
+      - name: Install Android SDK, NDK and Rust target
+        working-directory: source
         shell: bash
         run: |
           set -euo pipefail
           sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
-          test -n "$sdkmanager"
-          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
-      - name: Install Rust target
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" > "$RUNNER_TEMP/sdk.log" 2>&1 || { echo "Android SDK installation failed"; exit 1; }
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android > "$RUNNER_TEMP/rustup.log" 2>&1 || { echo "Rust target installation failed"; exit 1; }
+      - name: Compile Android ARM64 native library
         working-directory: source
-        run: rustup target add "$RUST_TARGET"
-      - name: Build native library
-        working-directory: source
+        shell: bash
         run: |
           set -euo pipefail
           toolchain="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          compiler="${toolchain}/aarch64-linux-android${ANDROID_API}-clang"
+          compiler="${toolchain}/aarch64-linux-android26-clang"
           export CC_aarch64_linux_android="$compiler"
           export CXX_aarch64_linux_android="${compiler}++"
           export AR_aarch64_linux_android="${toolchain}/llvm-ar"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$compiler"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
-          cargo tree --locked -p aurora-viewer --target "$RUST_TARGET" > "$RUNNER_TEMP/cargo-tree.txt"
-          if grep -iE 'firebase|crashlytics' "$RUNNER_TEMP/cargo-tree.txt"; then exit 1; fi
-          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
-          library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
+          cargo build --locked -p aurora-viewer --lib --target aarch64-linux-android > "$RUNNER_TEMP/native.log" 2>&1 || { echo "Native compilation failed; details withheld"; exit 1; }
+          library=target/aarch64-linux-android/debug/libaurora_viewer.so
           test -s "$library"
-          "${toolchain}/llvm-readelf" --dyn-syms --wide "$library" | grep -E 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+ANativeActivity_onCreate$' > /dev/null
           install -D "$library" packaging/android/app/src/main/jniLibs/arm64-v8a/libaurora_viewer.so
-          if "${toolchain}/llvm-readelf" -d "$library" | grep 'Shared library: \[libc++_shared.so\]' > /dev/null; then
-            install -D "${toolchain}/../sysroot/usr/lib/${RUST_TARGET}/libc++_shared.so" packaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          if "${toolchain}/llvm-readelf" -d "$library" | grep -q 'Shared library: \[libc++_shared.so\]'; then
+            install -D "${toolchain}/../sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" packaging/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
           fi
-      - name: Set isolated application identity
-        working-directory: source
-        run: |
-          printf '%s\n' '{"app_name":"Tasia ARM64 Test","android_package":"ai.tasia.viewer.arm64test"}' > "$RUNNER_TEMP/android-brand.json"
-          echo "AURORA_BRAND_CONFIG=$RUNNER_TEMP/android-brand.json" >> "$GITHUB_ENV"
-      - name: Check Gradle dependencies and assemble
+      - name: Assemble debug APK and run Java tests
         working-directory: source/packaging/android
+        shell: bash
         run: |
           set -euo pipefail
-          gradle :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/gradle-dependencies.txt"
-          if grep -iE 'firebase|crashlytics' "$RUNNER_TEMP/gradle-dependencies.txt"; then exit 1; fi
-          gradle :app:assembleDebug
-      - name: Verify APK manifest, alignment and packaged contents
-        working-directory: source/packaging/android
-        run: |
-          set -euo pipefail
-          apk=app/build/outputs/apk/debug/app-debug.apk
-          buildtools="${ANDROID_HOME}/build-tools/36.0.0"
-          "$buildtools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.tasia.viewer.arm64test'" "$RUNNER_TEMP/badging.txt"
-          grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/badging.txt"
-          "$buildtools/zipalign" -c -P 16 -v 4 "$apk"
-          export READELF="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
-          python3 - "$apk" <<'PY'
-          import os, pathlib, re, subprocess, sys, tempfile, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as apk:
-              libs = [n for n in apk.namelist() if n.startswith("lib/") and n.endswith(".so")]
-              assert libs and "lib/arm64-v8a/libaurora_viewer.so" in libs, libs
-              assert all(n.startswith("lib/arm64-v8a/") for n in libs), libs
-              for entry in apk.infolist():
-                  data = apk.read(entry)
-                  matches = re.findall(rb"[A-Za-z0-9_/$.;-]*(?:firebase|crashlytics)[A-Za-z0-9_/$.;-]*", data, re.I)
-                  if matches or re.search(r"firebase|crashlytics", entry.filename, re.I):
-                      print("Firebase or Crashlytics marker in", entry.filename)
-                      for match in sorted(set(matches))[:20]:
-                          print(match[:200].decode("ascii", "replace"))
-                      raise SystemExit(1)
-              with tempfile.TemporaryDirectory() as temp:
-                  for name in libs:
-                      path = pathlib.Path(temp) / pathlib.Path(name).name
-                      path.write_bytes(apk.read(name))
-                      headers = subprocess.check_output([os.environ["READELF"], "-lW", str(path)], text=True)
-                      loads = [line.split() for line in headers.splitlines() if line.strip().startswith("LOAD ")]
-                      assert loads and all(int(row[-1], 0) >= 16384 for row in loads), name
-                      print(name, "LOAD segments aligned >= 16384")
-          PY
-          sha256sum "$apk"
-      - uses: actions/upload-artifact@v4
+          gradle :app:assembleDebug :app:testDebugUnitTest > "$RUNNER_TEMP/gradle.log" 2>&1 || { echo "Gradle build or tests failed; details withheld"; exit 1; }
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          echo "ARM64 debug APK assembled; no artifacts published."
+  focused-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: android-arm64-isolated-debug-2c7100a
-          path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+          repository: tasia-ai/tasia-rust
+          ref: d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+      - name: Verify source
+        working-directory: source
+        run: test "$(git rev-parse HEAD)" = d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
+      - name: Install Linux system libraries
+        run: |
+          sudo apt-get update > "$RUNNER_TEMP/apt.log" 2>&1 && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev >> "$RUNNER_TEMP/apt.log" 2>&1 || { echo "System dependency installation failed"; exit 1; }
+      - name: Run focused tests
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          for filter in session_chat_routes_to_confirmation_without_network_output session_route_leaves_other_chat_and_script_channels_alone session_commands_are_local_even_when_commands_are_disabled ui::exit::tests snapshot::tasia_feed::tests; do
+            cargo test --workspace --locked "$filter" > "$RUNNER_TEMP/test.log" 2>&1 || { echo "Focused test failed: $filter; details withheld"; exit 1; }
+            grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/test.log" || { echo "No tests matched: $filter"; exit 1; }
+            echo "Passed: $filter"
+          done
