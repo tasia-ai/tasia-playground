@@ -73,4 +73,11 @@ jobs:
       - name: Inspect crash reporting build exclusions
         working-directory: source
         run: |
-          rg -n -i 'crashlytics|firebase|google.services' packaging/android codemagic.yaml
+          if rg -n -i 'crashlytics|firebase|google.services' packaging/android codemagic.yaml; then
+            echo "Unexpected crash reporting references found" >&2
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+            echo "No crash reporting references found"
+          fi
