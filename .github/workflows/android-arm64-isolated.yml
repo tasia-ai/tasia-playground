@@ -9,7 +9,7 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       ANDROID_API: "26"
       ANDROID_NDK_VERSION: "27.2.12479018"
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
+          ref: 761c7ce05dfc85a4f644be66cbbb217087eb9291
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -26,7 +26,7 @@ jobs:
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = d2e2915de7b3ff2f781a8dc9fb4ea0d586fefe3e
+          test "$(git rev-parse HEAD)" = 761c7ce05dfc85a4f644be66cbbb217087eb9291
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@v5
         with:
@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           sdkmanager="$(find "${ANDROID_HOME}/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
           test -n "$sdkmanager"
-          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}" > "$RUNNER_TEMP/sdk.log" 2>&1 || { echo "SDK installation failed"; exit 1; }
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
       - name: Install Rust target
         working-directory: source
@@ -58,8 +58,8 @@ jobs:
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$compiler"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
           cargo tree --locked -p aurora-viewer --target "$RUST_TARGET" > "$RUNNER_TEMP/cargo-tree.txt"
-          if grep -iE 'firebase|crashlytics' "$RUNNER_TEMP/cargo-tree.txt"; then exit 1; fi
-          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET"
+          if grep -qiE 'firebase|crashlytics' "$RUNNER_TEMP/cargo-tree.txt"; then exit 1; fi
+          cargo build --locked -p aurora-viewer --lib --target "$RUST_TARGET" > "$RUNNER_TEMP/native.log" 2>&1 || { echo "Native compilation failed; details withheld"; exit 1; }
           library="target/${RUST_TARGET}/debug/libaurora_viewer.so"
           test -s "$library"
           "${toolchain}/llvm-readelf" --dyn-syms --wide "$library" | grep -E 'GLOBAL[[:space:]]+DEFAULT[[:space:]]+[0-9]+[[:space:]]+ANativeActivity_onCreate$' > /dev/null
@@ -70,15 +70,15 @@ jobs:
       - name: Set isolated application identity
         working-directory: source
         run: |
-          printf '%s\n' '{"app_name":"Tasia Picker Test","android_package":"ai.tasia.viewer.picker.d2e2915","icons":{"android_res_dir":"packaging/android/tasia-res"}}' > "$RUNNER_TEMP/android-brand.json"
+          printf '%s\n' '{"app_name":"Tasia Five Test","android_package":"ai.tasia.viewer.five.p761c7ce","icons":{"android_res_dir":"packaging/android/tasia-res"}}' > "$RUNNER_TEMP/android-brand.json"
           echo "AURORA_BRAND_CONFIG=$RUNNER_TEMP/android-brand.json" >> "$GITHUB_ENV"
       - name: Check Gradle dependencies and assemble
         working-directory: source/packaging/android
         run: |
           set -euo pipefail
           gradle :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/gradle-dependencies.txt"
-          if grep -iE 'firebase|crashlytics' "$RUNNER_TEMP/gradle-dependencies.txt"; then exit 1; fi
-          gradle :app:assembleDebug
+          if grep -qiE 'firebase|crashlytics' "$RUNNER_TEMP/gradle-dependencies.txt"; then exit 1; fi
+          gradle :app:assembleDebug :app:testDebugUnitTest > "$RUNNER_TEMP/gradle.log" 2>&1 || { echo "Gradle build or focused Java tests failed; details withheld"; exit 1; }
       - name: Verify APK manifest, alignment and packaged contents
         working-directory: source/packaging/android
         run: |
@@ -86,9 +86,10 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           buildtools="${ANDROID_HOME}/build-tools/36.0.0"
           "$buildtools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.tasia.viewer.picker.d2e2915'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.tasia.viewer.five.p761c7ce'" "$RUNNER_TEMP/badging.txt"
           grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/badging.txt"
-          "$buildtools/zipalign" -c -P 16 -v 4 "$apk"
+          "$buildtools/zipalign" -c -P 16 4 "$apk"
+          "$buildtools/apksigner" verify "$apk"
           export READELF="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           python3 - "$apk" <<'PY'
           import os, pathlib, re, subprocess, sys, tempfile, zipfile
@@ -101,8 +102,7 @@ jobs:
                   matches = re.findall(rb"[A-Za-z0-9_/$.;-]*(?:firebase|crashlytics)[A-Za-z0-9_/$.;-]*", data, re.I)
                   if matches or re.search(r"firebase|crashlytics", entry.filename, re.I):
                       print("Firebase or Crashlytics marker in", entry.filename)
-                      for match in sorted(set(matches))[:20]:
-                          print(match[:200].decode("ascii", "replace"))
+
                       raise SystemExit(1)
               with tempfile.TemporaryDirectory() as temp:
                   for name in libs:
@@ -116,16 +116,16 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64-picker-debug-d2e2915
+          name: android-arm64-five-debug-761c7ce
           path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
       - name: Prepare checksum
         working-directory: source/packaging/android/app/build/outputs/apk/debug
         run: |
-          cp app-debug.apk Tasia-Viewer-picker-d2e2915-arm64-debug.apk
-          sha256sum Tasia-Viewer-picker-d2e2915-arm64-debug.apk > Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256
-          cat Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256
+          cp app-debug.apk Tasia-Viewer-five-761c7ce-arm64-debug.apk
+          sha256sum Tasia-Viewer-five-761c7ce-arm64-debug.apk > Tasia-Viewer-five-761c7ce-arm64-debug.apk.sha256
+          cat Tasia-Viewer-five-761c7ce-arm64-debug.apk.sha256
       - name: Upload verified APK and checksum to test storage
         shell: bash
         env:
@@ -136,7 +136,7 @@ jobs:
           set +x
           test -n "${STORAGE_URL:-}" && test -n "${STORAGE_TOKEN:-}" || { echo 'Storage configuration missing.' >&2; exit 1; }
           cd "$GITHUB_WORKSPACE/source/packaging/android/app/build/outputs/apk/debug"
-          for filename in Tasia-Viewer-picker-d2e2915-arm64-debug.apk Tasia-Viewer-picker-d2e2915-arm64-debug.apk.sha256; do
+          for filename in Tasia-Viewer-five-761c7ce-arm64-debug.apk Tasia-Viewer-five-761c7ce-arm64-debug.apk.sha256; do
             status="$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
               -H 'X-Storage-Branch: beta' \
