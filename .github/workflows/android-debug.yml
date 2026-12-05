@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          for filter in 'glow_backend::scene::index_tests::' 'arena::tests::'; do
+          for filter in 'tasia_gallery::tests::'; do
             log="$(mktemp)"
             if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
