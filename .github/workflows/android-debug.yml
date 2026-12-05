@@ -56,7 +56,7 @@ jobs:
           set -uo pipefail
           for filter in 'glow_backend::scene::index_tests::' 'arena::tests::'; do
             log="$(mktemp)"
-            if cargo test --workspace --lib --locked --features aurora-render/experimental-gles-foundation "$filter" >"$log" 2>&1; then
+            if cargo test --workspace --lib --locked "$filter" >"$log" 2>&1; then
               status=0
             else
               status=$?
@@ -160,8 +160,7 @@ jobs:
             exit 1
           fi
           if [[ "$GLES_FOUNDATION_CHECK" == true ]]; then
-            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET" \
-              --features aurora-render/experimental-gles-foundation
+            cargo check --locked -p aurora-viewer --lib --target "$RUST_TARGET"
             exit 0
           fi
           features=()
