@@ -3,7 +3,7 @@ name: Android ARM64 isolated debug APK
 on:
   workflow_dispatch:
   push:
-    branches: [build/android-arm64-52b06ec]
+    branches: [build/android-arm64-no-crashlytics-20261205]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 52b06ec12d903cb7cb8801bad4dcb487013817c3
+          ref: 998ad9b639e6e75b32015856d8887e6e61b883f9
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -28,7 +28,7 @@ jobs:
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 52b06ec12d903cb7cb8801bad4dcb487013817c3
+          test "$(git rev-parse HEAD)" = 998ad9b639e6e75b32015856d8887e6e61b883f9
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@v5
         with:
@@ -118,7 +118,7 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64-isolated-debug-52b06ec
+          name: android-arm64-isolated-debug-998ad9b
           path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
