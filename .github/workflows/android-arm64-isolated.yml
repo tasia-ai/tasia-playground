@@ -117,6 +117,39 @@ jobs:
                       print(name, "LOAD segments aligned >= 16384")
           PY
           sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-phone-snapshot-debug-39e3c586
+          path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare checksum
+        working-directory: source/packaging/android/app/build/outputs/apk/debug
+        run: |
+          cp app-debug.apk Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk
+          sha256sum Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk > Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk.sha256
+          cat Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk.sha256
+      - name: Upload verified APK and checksum to test storage
+        shell: bash
+        env:
+          STORAGE_URL: ${{ secrets.STORAGE_URL }}
+          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "${STORAGE_URL:-}" && test -n "${STORAGE_TOKEN:-}" || { echo 'Storage configuration missing.' >&2; exit 1; }
+          cd "$GITHUB_WORKSPACE/source/packaging/android/app/build/outputs/apk/debug"
+          for filename in Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk Tasia-Viewer-phone-snapshot-39e3c586-arm64-debug.apk.sha256; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
+              -H "Authorization: Bearer $STORAGE_TOKEN" \
+              -H 'X-Storage-Branch: beta' \
+              -H 'X-Storage-Product: Tasia-Viewer' \
+              --upload-file "$filename" \
+              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$filename")" || { echo 'Storage upload failed.' >&2; exit 1; }
+            [[ "$status" =~ ^2[0-9][0-9]$ ]] || { echo 'Storage upload returned a non-success status.' >&2; exit 1; }
+          done
+          echo 'Verified APK and checksum uploaded to test storage.'
+
   focused-tests:
     env:
       CARGO_BUILD_JOBS: '2'
