@@ -170,5 +170,5 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          cargo test --workspace --locked quit_keeps_its_timeout_after_the_surface_is_destroyed
-          cargo test --workspace --locked ui::exit::tests
+          cargo test --workspace --lib --locked quit_keeps_its_timeout_after_the_surface_is_destroyed
+          cargo test --workspace --lib --locked ui::exit::tests
