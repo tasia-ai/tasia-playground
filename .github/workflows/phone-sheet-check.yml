@@ -1,0 +1,29 @@
+name: Phone sheet grouped checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: 0cd5d1fda9082b35462bdaf31356268bb5051210
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+          path: source
+      - name: Verify source
+        working-directory: source
+        run: test "$(git rev-parse HEAD)" = 0cd5d1fda9082b35462bdaf31356268bb5051210
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
+      - name: Run phone geometry tests
+        working-directory: source
+        run: cargo test --workspace --lib --locked phone_
