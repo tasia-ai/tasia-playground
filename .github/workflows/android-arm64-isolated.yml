@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 62aa650e2d64cbf3d3a58dfba295e0ac54d2c244
+          ref: da19bfdd23eff24d452304ddf9ed96a90d3a2acd
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -26,7 +26,7 @@ jobs:
       - name: Verify source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 62aa650e2d64cbf3d3a58dfba295e0ac54d2c244
+          test "$(git rev-parse HEAD)" = da19bfdd23eff24d452304ddf9ed96a90d3a2acd
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
           python3 packaging/android/test_branding.py
       - uses: actions/setup-java@v5
@@ -71,7 +71,7 @@ jobs:
       - name: Set isolated application identity
         working-directory: source
         run: |
-          python3 -c 'import json,sys; p="packaging/android/tasia-brand.json"; d=json.load(open(p)); d["android_package"]="ai.tasia.viewer.branding.p62aa650e"; json.dump(d,open(sys.argv[1],"w"))' "$RUNNER_TEMP/android-brand.json"
+          python3 -c 'import json,sys; p="packaging/android/tasia-brand.json"; d=json.load(open(p)); d["android_package"]="ai.tasia.viewer.branding.pda19bfdd"; json.dump(d,open(sys.argv[1],"w"))' "$RUNNER_TEMP/android-brand.json"
           echo "AURORA_BRAND_CONFIG=$RUNNER_TEMP/android-brand.json" >> "$GITHUB_ENV"
       - name: Check Gradle dependencies and assemble
         working-directory: source/packaging/android
@@ -87,7 +87,7 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           buildtools="${ANDROID_HOME}/build-tools/36.0.0"
           "$buildtools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='ai.tasia.viewer.branding.p62aa650e'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='ai.tasia.viewer.branding.pda19bfdd'" "$RUNNER_TEMP/badging.txt"
           grep -F "uses-permission: name='android.permission.INTERNET'" "$RUNNER_TEMP/badging.txt"
           "$buildtools/zipalign" -c -P 16 4 "$apk"
           "$buildtools/apksigner" verify "$apk"
@@ -117,16 +117,16 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: android-arm64-tags-debug-62aa650e
+          name: android-arm64-lifecycle-debug-da19bfdd
           path: source/packaging/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
       - name: Prepare checksum
         working-directory: source/packaging/android/app/build/outputs/apk/debug
         run: |
-          cp app-debug.apk Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk
-          sha256sum Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk > Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk.sha256
-          cat Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk.sha256
+          cp app-debug.apk Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk
+          sha256sum Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk > Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk.sha256
+          cat Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk.sha256
       - name: Upload verified APK and checksum to test storage
         shell: bash
         env:
@@ -137,7 +137,7 @@ jobs:
           set +x
           test -n "${STORAGE_URL:-}" && test -n "${STORAGE_TOKEN:-}" || { echo 'Storage configuration missing.' >&2; exit 1; }
           cd "$GITHUB_WORKSPACE/source/packaging/android/app/build/outputs/apk/debug"
-          for filename in Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk Tasia-Viewer-screen-margins-62aa650e-arm64-debug.apk.sha256; do
+          for filename in Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk Tasia-Viewer-lifecycle-quit-da19bfdd-arm64-debug.apk.sha256; do
             status="$(curl --silent --output /dev/null --write-out '%{http_code}' --proto '=https' \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
               -H 'X-Storage-Branch: beta' \
@@ -155,20 +155,20 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 62aa650e2d64cbf3d3a58dfba295e0ac54d2c244
+          ref: da19bfdd23eff24d452304ddf9ed96a90d3a2acd
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
       - name: Verify source
         working-directory: source
-        run: test "$(git rev-parse HEAD)" = 62aa650e2d64cbf3d3a58dfba295e0ac54d2c244
+        run: test "$(git rev-parse HEAD)" = da19bfdd23eff24d452304ddf9ed96a90d3a2acd
       - name: Install Linux system libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
-      - name: Run focused screen margin tests
+      - name: Run focused exit and quit tests
         working-directory: source
         run: |
           set -euo pipefail
-          cargo test --workspace --locked edge_margins_follow_orientation_and_do_not_stack_on_cutouts
-          cargo test --workspace --locked responsive_layout_shrinks_usable_rect_by_safe_insets_and_ime
+          cargo test --workspace --locked quit_keeps_its_timeout_after_the_surface_is_destroyed
+          cargo test --workspace --locked ui::exit::tests
