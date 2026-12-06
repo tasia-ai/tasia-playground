@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   android:
+    needs: focused-tests
 
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -140,5 +141,4 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          cargo test --workspace --lib --locked phone_layout_and_capture_keep_the_existing_hold_flow
-          cargo test --workspace --lib --locked phone_content_fits_the_available_sheet_width
+          cargo test --workspace --lib --locked phone_
