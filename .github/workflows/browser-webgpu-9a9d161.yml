@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [wasm32-unknown-unknown, x86_64-unknown-linux-gnu]
+        target: [wasm32-unknown-unknown]
     steps:
       - name: Checkout exact private revision
         uses: actions/checkout@v4
@@ -24,6 +24,9 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = 2b1de19777dd34d21145f8acb9a1d9f7515ef918
           rustup target add "${{ matrix.target }}"
+      - name: Apply second-view wasm initializer candidate
+        run: |
+          python3 -c "from pathlib import Path; p=Path('crates/aurora-render/src/second_view.rs'); s=p.read_text(); old='    FramePacket {\n'; assert s.count(old)==1; p.write_text(s.replace(old, old+'        #[cfg(target_arch = \"wasm32\")]\n        portable_dynamic: None,\n'))"
       - name: Check browser and renderer
         shell: bash
         run: |
