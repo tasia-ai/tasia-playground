@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: baf3e3776db5e19a287f9b0f4b65751ba96a4260
+          ref: 3dcf36e8a6cd5e3ff912471bae7322e35c68b000
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = baf3e3776db5e19a287f9b0f4b65751ba96a4260
+          test "$(git rev-parse HEAD)" = 3dcf36e8a6cd5e3ff912471bae7322e35c68b000
           rustup target add "${{ matrix.target }}"
       - name: Check browser and renderer
         shell: bash
