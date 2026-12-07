@@ -2,7 +2,7 @@ name: Browser runtime smoke a3fb381
 on:
   workflow_dispatch:
   push:
-    branches: [ci/browser-runtime-a3fb381-subagent]
+    branches: [ci/browser-runtime-continuous-subagent]
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: a3fb38194eef619667c699cd9cba530a9e96a597
+          ref: 03ac75a5911e48ac2f7e6e287758b7496699efa8
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           path: source
           persist-credentials: false
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -e
           cd source
-          test "$(git rev-parse HEAD)" = a3fb38194eef619667c699cd9cba530a9e96a597
+          test "$(git rev-parse HEAD)" = 03ac75a5911e48ac2f7e6e287758b7496699efa8
           rustup target add wasm32-unknown-unknown
           if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "Private browser build failed; source diagnostics withheld."
@@ -59,3 +59,4 @@ jobs:
           name: browser-offline-preview-a3fb381
           path: ${{ runner.temp }}/browser-demo.png
           if-no-files-found: error
+
