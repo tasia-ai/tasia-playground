@@ -68,4 +68,4 @@ jobs:
           cargo test --workspace --locked portable_scene
           cargo test --workspace --locked lifecycle
           cargo test --workspace --locked scene
-          cargo test --workspace --locked demo_plaza_data
+          cargo test --workspace --locked plaza_data
