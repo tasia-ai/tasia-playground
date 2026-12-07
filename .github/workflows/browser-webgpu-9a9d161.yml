@@ -1,7 +1,7 @@
-name: Browser WebGPU revision validation
+name: Browser canvas revision validation
 on:
   push:
-    branches: [ci/browser-probe-portable-subagent]
+    branches: [ci/browser-real-canvas-subagent]
 permissions:
   contents: read
 jobs:
@@ -17,46 +17,38 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 72a42d86da9089bed18cd12132cae452b455f95b
+          ref: d451e30e8dd38073ac97a0f03369877ea7d1a49b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = 72a42d86da9089bed18cd12132cae452b455f95b
+          test "$(git rev-parse HEAD)" = d451e30e8dd38073ac97a0f03369877ea7d1a49b
           rustup target add "${{ matrix.target }}"
       - name: Check browser and renderer
-        shell: bash
+        run: cargo check --locked -p aurora-browser -p aurora-render --target "${{ matrix.target }}"
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact private revision
+        uses: actions/checkout@v4
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: d451e30e8dd38073ac97a0f03369877ea7d1a49b
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          persist-credentials: false
+      - name: Generate workspace license notice
+        shell: pwsh
         run: |
-          set +e
-          cargo check --locked -p aurora-browser -p aurora-render --target "${{ matrix.target }}" --message-format=json >"$RUNNER_TEMP/cargo.json" 2>"$RUNNER_TEMP/cargo.stderr"
-          status=$?
-          python3 - "$RUNNER_TEMP/cargo.json" <<'PY'
-          import json, sys
-          for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
-              try:
-                  item = json.loads(line)
-              except ValueError:
-                  continue
-              if item.get("reason") != "compiler-message":
-                  continue
-              message = item.get("message", {})
-              if message.get("level") != "error":
-                  continue
-              code = (message.get("code") or {}).get("code", "unknown")
-              spans = [s for s in message.get("spans", []) if s.get("is_primary")]
-              for span in spans or [{}]:
-                  print("compiler error", code, span.get("file_name", "unknown"), span.get("line_start", "?"))
-          PY
-          echo "cargo exit status: $status"
-          exit "$status"
-
-      - name: Install native test dependencies
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
-      - name: Native shader tests
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: |
-          cargo test --workspace --locked full_portable_scene_has_no_native_binding_array_and_validates
-          cargo test --workspace --locked probe_layers_are_bounded_without_truncating_the_request
+          if ((git rev-parse HEAD) -ne 'd451e30e8dd38073ac97a0f03369877ea7d1a49b') { exit 1 }
+          cargo install cargo-about --locked --features cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo fetch --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/third-party-licenses.ps1
+          git diff --stat -- THIRD-PARTY-LICENSES.md
+      - name: Save generated notice
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-license-notice
+          path: THIRD-PARTY-LICENSES.md
