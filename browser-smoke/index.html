@@ -4,6 +4,29 @@
 <style>body { margin: 0; background: #000 } canvas { display: block }</style>
 <canvas id="viewer-canvas" width="800" height="600"></canvas>
 <div id="renderer-status">Loading</div>
+<script>
+  window.gpuErrorCategories = [];
+  if (navigator.gpu) {
+    const requestAdapter = navigator.gpu.requestAdapter.bind(navigator.gpu);
+    navigator.gpu.requestAdapter = async (...args) => {
+      const adapter = await requestAdapter(...args);
+      if (adapter) {
+        const requestDevice = adapter.requestDevice.bind(adapter);
+        adapter.requestDevice = async (...deviceArgs) => {
+          const device = await requestDevice(...deviceArgs);
+          device.addEventListener("uncapturederror", (event) => {
+            const name = event.error?.constructor?.name;
+            window.gpuErrorCategories.push(
+              ["GPUValidationError", "GPUOutOfMemoryError", "GPUInternalError"].includes(name) ? name : "other"
+            );
+          });
+          return device;
+        };
+      }
+      return adapter;
+    };
+  }
+</script>
 <script type="module">
   import init, { start_renderer } from "./aurora_browser.js";
   try {

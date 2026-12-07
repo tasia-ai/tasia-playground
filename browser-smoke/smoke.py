@@ -1,5 +1,6 @@
 """Offline browser smoke. Never print private source diagnostics."""
 import io
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -17,7 +18,15 @@ def main():
         page = browser.new_page(viewport={"width": 800, "height": 650})
         errors = []
         page.on("pageerror", lambda _: errors.append("pageerror"))
-        page.on("console", lambda msg: errors.append("WebGPU validation" if "validation" in msg.text.lower() else "console error") if msg.type == "error" else None)
+        def console(msg):
+            if msg.type != "error":
+                return
+            text = msg.text.lower()
+            category = ("resource-404" if "failed to load resource" in text and "404" in text
+                        else "webgpu-validation" if "validation" in text
+                        else "other")
+            errors.append((category, hashlib.sha256(msg.text.encode()).hexdigest()[:16]))
+        page.on("console", console)
         try:
             page.goto("http://127.0.0.1:8765/", wait_until="load")
             adapter = page.evaluate("""async () => {
@@ -48,14 +57,17 @@ def main():
                 print("FAIL: renderer initialization failed; private diagnostics withheld.")
                 return 1
             page.wait_for_timeout(3000)
+            print("GPU uncaptured error categories:", page.evaluate("() => window.gpuErrorCategories || []"))
+            print("Canvas after delay:", page.locator("#viewer-canvas").evaluate("(c) => ({width:c.width,height:c.height,clientWidth:c.clientWidth,clientHeight:c.clientHeight})"))
             png = page.locator("#viewer-canvas").screenshot()
             image = Image.open(io.BytesIO(png)).convert("RGB")
             colors = image.getcolors(image.width * image.height)
+            pixels = image.width * image.height
             image.thumbnail((400, 300))
             image.save(Path(os.environ["RUNNER_TEMP"], "browser-demo.png"))
             print("Browser errors:", errors)
             print("Colors:", len(colors) if colors else "too many", "dominant:", max(colors) if colors else "unknown")
-            if not colors or len(colors) < 10 or max(count for count, _ in colors) > image.width * image.height * .995:
+            if not colors or len(colors) < 10 or max(count for count, _ in colors) > pixels * .995:
                 print("FAIL: canvas is blank or nearly uniform.")
                 return 1
             if errors:

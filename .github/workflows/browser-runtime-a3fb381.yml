@@ -2,7 +2,7 @@ name: Browser runtime smoke a3fb381
 on:
   workflow_dispatch:
   push:
-    branches: [ci/browser-plaza-diagnose-subagent]
+    branches: [ci/browser-diagnostic-03ac-harness]
 permissions:
   contents: read
 jobs:
