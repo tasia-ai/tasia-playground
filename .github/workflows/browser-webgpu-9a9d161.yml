@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 9dbbbb8ed
+          ref: 9dbbbb8edc0ffa9295d2f4d9caedbdb2d3bcb58a
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse --short=9 HEAD)" = 9dbbbb8ed
+          test "$(git rev-parse HEAD)" = 9dbbbb8edc0ffa9295d2f4d9caedbdb2d3bcb58a
           rustup target add "${{ matrix.target }}"
       - name: Check browser and renderer
         shell: bash
