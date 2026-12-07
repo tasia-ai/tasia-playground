@@ -29,7 +29,7 @@ jobs:
           rustup target add wasm32-unknown-unknown
           if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "Private browser build failed; source diagnostics withheld."
-            python3 -c 'import re,sys; print("Rust error codes:", sorted(set(re.findall(r"error\\[(E[0-9]+)\\]", open(sys.argv[1]).read()))))' "$RUNNER_TEMP/build.log"
+            python3 -c 'import re,sys; print("Rust error codes:", sorted(set(re.findall(r"error\[(E[0-9]+)\]", open(sys.argv[1]).read()))))' "$RUNNER_TEMP/build.log"
             exit 1
           fi
           if ! cargo install wasm-bindgen-cli --version 0.2.129 --locked >"$RUNNER_TEMP/bindgen-install.log" 2>&1; then
@@ -59,6 +59,7 @@ jobs:
           name: browser-plaza-diagnostic
           path: ${{ runner.temp }}/browser-demo.png
           if-no-files-found: ignore
+
 
 
 
