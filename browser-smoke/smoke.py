@@ -45,7 +45,7 @@ def main():
                       : s === 'Bootstrap failed' ? 'bootstrap-failed' : 'loading';
                     return {status:category, geometry:c?.getAttribute('data-offline-geometry'),
                       projection:c?.getAttribute('data-offline-projection'),
-                      submission:c?.getAttribute('data-offline-submission'),
+                      submission:c?.getAttribute('data-offline-submission'), gpu:c?.getAttribute('data-offline-gpu'),
                       frames:c?.getAttribute('data-offline-frames'),
                       gpuErrors:window.gpuErrorCategories || []};
                 }""")
@@ -70,3 +70,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
