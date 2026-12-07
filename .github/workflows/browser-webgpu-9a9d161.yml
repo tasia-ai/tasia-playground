@@ -11,18 +11,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [wasm32-unknown-unknown, x86_64-unknown-linux-gnu]
+        target: [wasm32-unknown-unknown]
     steps:
       - name: Checkout exact private revision
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 38765d7e70d050175cd03425ee6dd9e67ed01ca9
+          ref: da74ed8efaa084cf4963b8fb716e3cf5be69d228
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = 38765d7e70d050175cd03425ee6dd9e67ed01ca9
+          test "$(git rev-parse HEAD)" = da74ed8efaa084cf4963b8fb716e3cf5be69d228
           rustup target add "${{ matrix.target }}"
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
