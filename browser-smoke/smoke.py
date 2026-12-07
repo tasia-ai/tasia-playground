@@ -4,6 +4,7 @@ import hashlib
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -17,6 +18,14 @@ def main():
         )
         page = browser.new_page(viewport={"width": 800, "height": 650})
         errors = []
+        requests = []
+        def response(res):
+            path = urlsplit(res.url).path
+            category = ("document" if path == "/" else "favicon" if path == "/favicon.ico"
+                        else "wasm" if path == "/aurora_browser_bg.wasm"
+                        else "wasm-glue" if path == "/aurora_browser.js" else "other")
+            requests.append((category, res.status))
+        page.on("response", response)
         page.on("pageerror", lambda _: errors.append("pageerror"))
         def console(msg):
             if msg.type != "error":
@@ -59,6 +68,13 @@ def main():
             page.wait_for_timeout(3000)
             print("GPU uncaptured error categories:", page.evaluate("() => window.gpuErrorCategories || []"))
             print("Canvas after delay:", page.locator("#viewer-canvas").evaluate("(c) => ({width:c.width,height:c.height,clientWidth:c.clientWidth,clientHeight:c.clientHeight})"))
+            print("Offline diagnostics:", page.locator("#viewer-canvas").evaluate("""c => ({
+              geometry:c.getAttribute('data-offline-geometry'),
+              projection:c.getAttribute('data-offline-projection'),
+              submission:c.getAttribute('data-offline-submission'),
+              frames:c.getAttribute('data-offline-frames')
+            })"""))
+            print("Request categories and status:", requests)
             png = page.locator("#viewer-canvas").screenshot()
             image = Image.open(io.BytesIO(png)).convert("RGB")
             colors = image.getcolors(image.width * image.height)
