@@ -43,7 +43,13 @@ def main():
                       : s.startsWith('Renderer unavailable') ? 'renderer-unavailable'
                       : s.startsWith('Plaza conversion failed') ? 'conversion-failed'
                       : s === 'Bootstrap failed' ? 'bootstrap-failed' : 'loading';
-                    return {status:category, geometry:c?.getAttribute('data-offline-geometry'),
+                    const allowed = ['startup:surface', 'startup:adapter', 'startup:device',
+                      'startup:surface-format', 'startup:surface-copy-unavailable',
+                      'startup:post', 'startup:scene', 'startup:offline-opaque',
+                      'startup:configure', 'startup:other'];
+                    const startup = c?.getAttribute('data-offline-startup');
+                    return {status:category, startup:allowed.includes(startup) ? startup : null,
+                      geometry:c?.getAttribute('data-offline-geometry'),
                       projection:c?.getAttribute('data-offline-projection'),
                       submission:c?.getAttribute('data-offline-submission'), gpu:c?.getAttribute('data-offline-gpu'),
                       frames:c?.getAttribute('data-offline-frames'),
