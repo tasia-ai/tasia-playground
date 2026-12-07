@@ -1,7 +1,7 @@
 name: Browser WebGPU revision validation
 on:
   push:
-    branches: [ci/portable-water-0783794e1-subagent]
+    branches: [ci/offline-readiness-0d08391df-subagent]
 permissions:
   contents: read
 jobs:
@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: dbf333cd3c11799066e433ed5720f910ef81479b
+          ref: 0d08391df4766f22d4484c1413e28c124b33ac7b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = dbf333cd3c11799066e433ed5720f910ef81479b
+          test "$(git rev-parse HEAD)" = 0d08391df4766f22d4484c1413e28c124b33ac7b
           rustup target add "${{ matrix.target }}"
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -61,3 +61,4 @@ jobs:
           cargo test --workspace --locked full_portable_scene_has_no_native_binding_array_and_validates
           cargo test --workspace --locked terrain_binding_tests
           cargo test --workspace --locked water
+          cargo test --workspace --locked device_path_tests
