@@ -24,6 +24,17 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = 22d9bdba1cda150e551fbcc464f47168f0d26835
           rustup target add "${{ matrix.target }}"
+      - name: Apply native test compilation fix
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("crates/aurora-render/src/textures/portable.rs")
+          text = path.read_text()
+          old = '#[cfg(target_arch = "wasm32")]\nconst TERRAIN_MAPPING_BYTES:'
+          new = '#[cfg(any(test, target_arch = "wasm32"))]\nconst TERRAIN_MAPPING_BYTES:'
+          assert text.count(old) == 1
+          path.write_text(text.replace(old, new))
+          PY
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: |
