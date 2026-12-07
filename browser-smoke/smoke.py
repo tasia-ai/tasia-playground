@@ -1,0 +1,67 @@
+"""Offline browser smoke. Never print private source diagnostics."""
+import io
+import os
+import sys
+from pathlib import Path
+
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            channel="chromium",
+            args=["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan"],
+        )
+        page = browser.new_page(viewport={"width": 800, "height": 650})
+        errors = []
+        page.on("pageerror", lambda _: errors.append("pageerror"))
+        page.on("console", lambda msg: errors.append("console error") if msg.type == "error" else None)
+        try:
+            page.goto("http://127.0.0.1:8765/", wait_until="load")
+            adapter = page.evaluate("""async () => {
+              if (!navigator.gpu) return null;
+              const a = await navigator.gpu.requestAdapter();
+              if (!a) return null;
+              const i = a.info || {};
+              return {fallback: !!i.isFallbackAdapter,
+                description: [i.vendor, i.architecture, i.device, i.description].join(' ')};
+            }""")
+            if not adapter:
+                print("FAIL: WebGPU adapter unavailable; hardware acceleration not verified.")
+                return 1
+            desc = adapter["description"].lower()
+            software = adapter["fallback"] or any(x in desc for x in ("swiftshader", "llvmpipe", "software"))
+            print("WebGPU adapter: " + ("software (hardware acceleration unavailable)" if software else
+                                        "available; hardware acceleration not independently verified"))
+            page.wait_for_function("""() => {
+              const s = document.querySelector('#renderer-status').textContent;
+              return s.startsWith('Limited offline plaza preview') ||
+                s.startsWith('Renderer unavailable') || s.startsWith('Plaza conversion failed') ||
+                s === 'Bootstrap failed';
+            }""", timeout=120000)
+            status = page.locator("#renderer-status").inner_text()
+            if not status.startswith("Limited offline plaza preview"):
+                print("FAIL: renderer initialization failed; private diagnostics withheld.")
+                return 1
+            png = page.locator("#viewer-canvas").screenshot()
+            image = Image.open(io.BytesIO(png)).convert("RGB")
+            colors = image.getcolors(image.width * image.height)
+            if not colors or len(colors) < 10 or max(count for count, _ in colors) > image.width * image.height * .995:
+                print("FAIL: canvas is blank or nearly uniform.")
+                return 1
+            if errors:
+                print(f"FAIL: {len(errors)} browser console/page errors; diagnostics withheld.")
+                return 1
+            Path(os.environ["RUNNER_TEMP"], "browser-demo.png").write_bytes(png)
+            print(f"PASS: offline canvas nonblank ({len(colors)} colors); no console/page errors.")
+            return 0
+        except Exception:
+            print("FAIL: browser smoke timed out or encountered an error; diagnostics withheld.")
+            return 1
+        finally:
+            browser.close()
+
+
+sys.exit(main())

@@ -1,0 +1,61 @@
+name: Browser runtime smoke a3fb381
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/browser-runtime-a3fb381-subagent]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - name: Checkout exact private source
+        uses: actions/checkout@v4
+        with:
+          repository: tasia-ai/tasia-rust
+          ref: a3fb38194eef619667c699cd9cba530a9e96a597
+          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
+          path: source
+          persist-credentials: false
+      - name: Build offline browser
+        shell: bash
+        run: |
+          set -e
+          cd source
+          test "$(git rev-parse HEAD)" = a3fb38194eef619667c699cd9cba530a9e96a597
+          rustup target add wasm32-unknown-unknown
+          if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
+            echo "Private browser build failed; source diagnostics withheld."
+            exit 1
+          fi
+          if ! cargo install wasm-bindgen-cli --version 0.2.129 --locked >"$RUNNER_TEMP/bindgen-install.log" 2>&1; then
+            echo "wasm-bindgen installation failed; diagnostics withheld."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/site"
+          if ! wasm-bindgen target/wasm32-unknown-unknown/debug/aurora_browser.wasm --target web --out-dir "$RUNNER_TEMP/site" >"$RUNNER_TEMP/bindgen.log" 2>&1; then
+            echo "wasm-bindgen failed; diagnostics withheld."
+            exit 1
+          fi
+          cp ../harness/browser-smoke/index.html "$RUNNER_TEMP/site/index.html"
+      - name: Install browser runtime
+        run: |
+          python3 -m pip install playwright pillow
+          python3 -m playwright install --with-deps chromium
+      - name: Serve and test browser
+        shell: bash
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" >"$RUNNER_TEMP/server.log" 2>&1 &
+          python3 harness/browser-smoke/smoke.py
+      - name: Save successful offline preview
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-offline-preview-a3fb381
+          path: ${{ runner.temp }}/browser-demo.png
+          if-no-files-found: error
