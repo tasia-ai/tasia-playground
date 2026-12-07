@@ -5,6 +5,22 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def console_category(text):
+    text = text.lower()
+    categories = {
+        "device-lost": ("device lost", "device is lost", "device was lost", "device has been lost"),
+        "device-destroyed": ("device destroyed", "device is destroyed", "device was destroyed"),
+        "buffer-destroyed": ("buffer destroyed", "buffer is destroyed", "buffer was destroyed"),
+        "buffer-map": ("mapasync", "mapping", "mapped", "map operation"),
+        "validation": ("validation", "invalid"),
+        "memory": ("out of memory", "out-of-memory", "allocation"),
+        "gpu-process": ("gpu process", "gpu process crashed", "context lost"),
+        "panic": ("panic", "unreachable"),
+    }
+    found = [name for name, needles in categories.items() if any(n in text for n in needles)]
+    return "console-error:" + (",".join(found) if found else "other")
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chromium", args=[
@@ -14,7 +30,7 @@ def main():
         errors = []
         page.on("pageerror", lambda _: errors.append("pageerror"))
         page.on("console", lambda m: errors.append(
-            "console-error:" + hashlib.sha256(m.text.encode()).hexdigest()[:16]
+            console_category(m.text)
         ) if m.type == "error" else None)
         try:
             page.goto("http://127.0.0.1:8765/blank.html", wait_until="load")
