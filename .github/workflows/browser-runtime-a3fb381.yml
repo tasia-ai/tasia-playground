@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: ccbf2d28b
+          ref: ccbf2d28b2b6d64f94747eda112b72f207c99314
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           path: source
           persist-credentials: false
