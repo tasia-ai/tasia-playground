@@ -1,7 +1,7 @@
 name: Browser WebGPU revision validation
 on:
   push:
-    branches: [ci/browser-probe-portable-subagent]
+    branches: [ci/browser-scene-eefaed9-subagent]
 permissions:
   contents: read
 jobs:
@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 72a42d86da9089bed18cd12132cae452b455f95b
+          ref: eefaed9bc539d681ad54c7fa8267055c056b0702
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = 72a42d86da9089bed18cd12132cae452b455f95b
+          test "$(git rev-parse HEAD)" = eefaed9bc539d681ad54c7fa8267055c056b0702
           rustup target add "${{ matrix.target }}"
       - name: Check browser and renderer
         shell: bash
