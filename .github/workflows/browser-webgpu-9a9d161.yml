@@ -1,7 +1,7 @@
 name: Browser WebGPU revision validation
 on:
   push:
-    branches: [ci/portable-scene-fail-closed-0143a2573-subagent]
+    branches: [ci/browser-existing-demo-cb8361c21-subagent]
 permissions:
   contents: read
 jobs:
@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 0143a2573c920626333745888fecefdc039f65fa
+          ref: cb8361c21480bb81d46890e195fb0165b87d0249
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = 0143a2573c920626333745888fecefdc039f65fa
+          test "$(git rev-parse HEAD)" = cb8361c21480bb81d46890e195fb0165b87d0249
           rustup target add "${{ matrix.target }}"
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -68,3 +68,4 @@ jobs:
           cargo test --workspace --locked portable_scene
           cargo test --workspace --locked lifecycle
           cargo test --workspace --locked scene
+          cargo test --workspace --locked demo_plaza_data
