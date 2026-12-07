@@ -27,6 +27,39 @@ def main():
             "--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan"
         ])
         page = browser.new_page(viewport={"width": 800, "height": 650})
+        page.add_init_script("""(() => {
+          window.readbackCategories = [];
+          const classify = e => {
+            const name = ['OperationError', 'AbortError', 'InvalidStateError'].includes(e?.name) ? e.name : 'other';
+            const s = String(e?.message || '').toLowerCase();
+            const tags = [
+              ['device-lost', /device.{0,30}lost|lost.{0,30}device/],
+              ['destroyed', /destroy/], ['unmapped', /unmap/],
+              ['mapping', /mapping|mapped|mapasync/], ['validation', /validat|invalid/],
+              ['aborted', /abort|cancel/], ['memory', /memory|allocation/]
+            ].filter(([, re]) => re.test(s)).map(([tag]) => tag);
+            return name + ':' + (tags.join(',') || 'other');
+          };
+          if (globalThis.GPUBuffer) {
+            const original = GPUBuffer.prototype.mapAsync;
+            GPUBuffer.prototype.mapAsync = function(...args) {
+              const result = original.apply(this, args);
+              result.catch(e => { window.readbackCategories.push(classify(e)); });
+              return result;
+            };
+          }
+          if (globalThis.GPUAdapter) {
+            const original = GPUAdapter.prototype.requestDevice;
+            GPUAdapter.prototype.requestDevice = function(...args) {
+              const result = original.apply(this, args);
+              result.then(d => d.lost.then(info => {
+                window.readbackCategories.push('device-lost:' +
+                  (info.reason === 'destroyed' ? 'destroyed' : 'unknown'));
+              }), () => {});
+              return result;
+            };
+          }
+        })();""")
         errors = []
         page.on("pageerror", lambda _: errors.append("pageerror"))
         page.on("console", lambda m: errors.append(
@@ -69,7 +102,7 @@ def main():
                       projection:c?.getAttribute('data-offline-projection'),
                       submission:c?.getAttribute('data-offline-submission'), gpu:c?.getAttribute('data-offline-gpu'),
                       frames:c?.getAttribute('data-offline-frames'),
-                      gpuErrors:window.gpuErrorCategories || []};
+                      gpuErrors:window.gpuErrorCategories || [], readback:window.readbackCategories || []};
                 }""")
                 print("Scene trace", second, sample, flush=True)
                 if sample["status"] in ("renderer-unavailable", "conversion-failed", "bootstrap-failed"):
