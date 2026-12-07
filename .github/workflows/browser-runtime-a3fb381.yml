@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 54b4db9a9cbf1b4960250551f7700afc2937860a
+          ref: 840b44555217281e54b617d6ab232f410da03473
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           path: source
           persist-credentials: false
@@ -25,7 +25,7 @@ jobs:
         run: |
           set -e
           cd source
-          test "$(git rev-parse HEAD)" = 54b4db9a9cbf1b4960250551f7700afc2937860a
+          test "$(git rev-parse HEAD)" = 840b44555217281e54b617d6ab232f410da03473
           rustup target add wasm32-unknown-unknown
           if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "Private browser build failed; source diagnostics withheld."
