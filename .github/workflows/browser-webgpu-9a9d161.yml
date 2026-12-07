@@ -1,7 +1,7 @@
 name: Browser WebGPU revision validation
 on:
   push:
-    branches: [ci/browser-scene-38765-subagent]
+    branches: [ci/browser-terrain-c5322fdb-subagent]
 permissions:
   contents: read
 jobs:
@@ -11,18 +11,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [wasm32-unknown-unknown]
+        target: [wasm32-unknown-unknown, x86_64-unknown-linux-gnu]
     steps:
       - name: Checkout exact private revision
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: da74ed8efaa084cf4963b8fb716e3cf5be69d228
+          ref: c5322fdb1b17edb5563a9da920fbfca7d0b97d44
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = da74ed8efaa084cf4963b8fb716e3cf5be69d228
+          test "$(git rev-parse HEAD)" = c5322fdb1b17edb5563a9da920fbfca7d0b97d44
           rustup target add "${{ matrix.target }}"
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -59,4 +59,4 @@ jobs:
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: |
           cargo test --workspace --locked full_portable_scene_has_no_native_binding_array_and_validates
-          cargo test --workspace --locked probe_layers_are_bounded_without_truncating_the_request
+          cargo test --workspace --locked terrain_binding_tests
