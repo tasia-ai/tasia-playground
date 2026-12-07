@@ -1,8 +1,6 @@
 name: Browser grouped adapter and scene diagnostic
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/browser-gpu-readback-diagnostic]
 permissions:
   contents: read
 jobs:
@@ -18,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 050074b78
+          ref: 050074b780bf9e1f978bc394784547ade50ef0f9
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           path: source
           persist-credentials: false
@@ -27,7 +25,7 @@ jobs:
         run: |
           set -e
           cd source
-          test "$(git rev-parse HEAD)" = 050074b78
+          test "$(git rev-parse HEAD)" = 050074b780bf9e1f978bc394784547ade50ef0f9
           rustup target add wasm32-unknown-unknown
           if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "Private browser build failed; source diagnostics withheld."
@@ -60,5 +58,6 @@ jobs:
           name: browser-plaza-diagnostic
           path: ${{ runner.temp }}/browser-demo.png
           if-no-files-found: ignore
+
 
 
