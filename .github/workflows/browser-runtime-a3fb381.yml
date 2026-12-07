@@ -1,8 +1,8 @@
-name: Browser runtime smoke a3fb381
+name: Browser grouped adapter and scene diagnostic
 on:
   workflow_dispatch:
   push:
-    branches: [ci/browser-scene-telemetry-subagent]
+    branches: [ci/browser-grouped-adapter-ccbf2d28]
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -e
           cd source
-          test "$(git rev-parse --short=9 HEAD)" = ccbf2d28b
+          test "$(git rev-parse HEAD)" = ccbf2d28b2b6d64f94747eda112b72f207c99314
           rustup target add wasm32-unknown-unknown
           if ! cargo build --locked -p aurora-browser --target wasm32-unknown-unknown >"$RUNNER_TEMP/build.log" 2>&1; then
             echo "Private browser build failed; source diagnostics withheld."
@@ -43,6 +43,7 @@ jobs:
             exit 1
           fi
           cp ../harness/browser-smoke/index.html "$RUNNER_TEMP/site/index.html"
+          printf '<!doctype html><title>Blank probe</title>' > "$RUNNER_TEMP/site/blank.html"
       - name: Install browser runtime
         run: |
           python3 -m pip install playwright pillow
