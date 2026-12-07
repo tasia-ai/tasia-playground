@@ -17,12 +17,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: tasia-ai/tasia-rust
-          ref: 0783794e190f1ad36a58fd5c12c00b10306d5d43
+          ref: dbf333cd3c11799066e433ed5720f910ef81479b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
       - name: Confirm revision and install target
         run: |
-          test "$(git rev-parse HEAD)" = 0783794e190f1ad36a58fd5c12c00b10306d5d43
+          test "$(git rev-parse HEAD)" = dbf333cd3c11799066e433ed5720f910ef81479b
           rustup target add "${{ matrix.target }}"
       - name: Install native test dependencies
         if: matrix.target == 'x86_64-unknown-linux-gnu'
