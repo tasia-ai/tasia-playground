@@ -3,15 +3,10 @@ name: Tasia Viewer platform builds
 on:
   workflow_dispatch:
     inputs:
-      source_ref:
-        description: Source branch, tag or commit
-        required: true
-        type: string
-        default: d7a40119935f6c76849c24931ae7d6870d7277b2
       upload:
-        description: Upload candidate packages to private test storage (Beta)
+        description: Upload candidate packages to private test storage (Nightly)
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -45,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref }}
+          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -90,7 +85,7 @@ jobs:
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: beta" \
+              -H "X-Storage-Branch: nightly" \
               -H "X-Storage-Product: Tasia-Viewer" \
               --upload-file "$file" \
               "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
@@ -105,7 +100,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref }}
+          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -183,7 +178,7 @@ jobs:
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: beta" \
+              -H "X-Storage-Branch: nightly" \
               -H "X-Storage-Product: Tasia-Viewer" \
               --upload-file "$file" \
               "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
@@ -198,7 +193,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref }}
+          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -243,7 +238,7 @@ jobs:
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: beta" \
+              -H "X-Storage-Branch: nightly" \
               -H "X-Storage-Product: Tasia-Viewer" \
               --upload-file "$file" \
               "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
@@ -258,7 +253,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: ${{ inputs.source_ref }}
+          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -303,7 +298,7 @@ jobs:
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: beta" \
+              -H "X-Storage-Branch: nightly" \
               -H "X-Storage-Product: Tasia-Viewer" \
               --upload-file "$file" \
               "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
