@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
+          ref: 1e24c774244673898690cef0d2c918a1444d541b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
+          ref: 1e24c774244673898690cef0d2c918a1444d541b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
+          ref: 1e24c774244673898690cef0d2c918a1444d541b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -253,7 +253,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 4270b2f8c2935efcee5a1f0db9fbb73f5dbb743c
+          ref: 1e24c774244673898690cef0d2c918a1444d541b
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
