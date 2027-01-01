@@ -1,106 +1,18 @@
-name: Tasia Viewer platform builds
-
+name: Tasia admin and viewer regression checks
 on:
-  workflow_dispatch:
-    inputs:
-      upload:
-        description: Upload candidate packages to private test storage (Nightly)
-        type: boolean
-        default: false
-
+  push:
+    branches: [ci/admin-regression-f20ad8c]
 permissions:
   contents: read
-
 jobs:
-  storage-preflight:
-    name: Validate candidate storage configuration
+  test:
     runs-on: ubuntu-24.04
-    steps:
-      - name: Check required secrets without exposing them
-        shell: bash
-        env:
-          UPLOAD: ${{ inputs.upload }}
-          STORAGE_URL: ${{ secrets.STORAGE_URL }}
-          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-          SOURCE_TOKEN: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${SOURCE_TOKEN:?Missing TASIA_SOURCE_READ_TOKEN}"
-          if [[ "$UPLOAD" == true ]]; then
-            : "${STORAGE_URL:?Missing STORAGE_URL}"
-            : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
-            [[ "$STORAGE_URL" =~ ^https://[^/\?\#@]+/?$ ]] || { echo 'STORAGE_URL must be the HTTPS origin only'; exit 1; }
-          fi
-
-  windows-x64:
-    needs: storage-preflight
-    name: Windows x64
-    runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
-          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
-          persist-credentials: false
-          path: source
-          fetch-depth: 0
-      - name: Rust stable
-        run: rustup update stable --no-self-update
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.x'
-      - name: Build
-        working-directory: source
-        run: cargo build --release --locked -p aurora-viewer
-      - name: Package
-        shell: pwsh
-        run: |
-          $exe = 'source/target/release/tasia-viewer.exe'
-          if (-not (Test-Path -LiteralPath $exe)) { throw 'Viewer executable missing' }
-          $dir = 'Tasia-Viewer-windows-x64'
-          ./source/scripts/package.ps1 -Exe $exe -Out $dir -Source source
-          $version = (Get-Content -LiteralPath "$dir/aurora-install.json" -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') { throw 'Invalid package version' }
-          $newDir = "Tasia-Viewer-v$version-windows-x64"
-          Rename-Item -LiteralPath $dir -NewName $newDir
-          $archive = "$newDir.zip"
-          Compress-Archive -Path $newDir -DestinationPath $archive
-          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $archive" | Set-Content -LiteralPath "$archive.sha256" -Encoding utf8NoBOM
-      - name: Upload candidate to Tasia test storage
-        if: inputs.upload
-        shell: bash
-        env:
-          STORAGE_URL: ${{ secrets.STORAGE_URL }}
-          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${STORAGE_URL:?Missing STORAGE_URL}"
-          : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
-          [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
-          shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
-          (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
-          for file in "${files[@]}"; do
-            curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: nightly" \
-              -H "X-Storage-Product: Tasia-Viewer" \
-              --upload-file "$file" \
-              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
-            printf 'Uploaded candidate: %s\n' "$file" >> "$GITHUB_STEP_SUMMARY"
-          done
-
-  linux-x64:
-    needs: storage-preflight
-    name: Linux x64
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
+          ref: f20ad8c685360ea4750a1bbfbea06fd20819c858
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -109,199 +21,19 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev
       - name: Rust stable
         run: rustup update stable --no-self-update
-      - name: Build
+      - name: Test viewer limits and safeguards
         working-directory: source
         env:
-          CARGO_PROFILE_RELEASE_STRIP: debuginfo
-        run: cargo build --release --locked -p aurora-viewer
-      - name: Package
-        shell: pwsh
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
         run: |
-          ./source/scripts/package.ps1 -Exe source/target/release/tasia-viewer -Out Tasia-Viewer-linux-x64 -Source source
-          tar -czf Tasia-Viewer-linux-x64.tar.gz Tasia-Viewer-linux-x64
-          sha256sum Tasia-Viewer-linux-x64.tar.gz > Tasia-Viewer-linux-x64.tar.gz.sha256
-      # A single-file portable Linux build, next to the tar.gz: the folder
-      # package.ps1 made (exe, assets, licences, desktop entry and icon) goes
-      # under usr/bin, AppRun starts the viewer from there so the assets it
-      # reads next to the exe are found, and the desktop entry and the icon
-      # also sit at the AppDir root as appimagetool expects.
-      - name: Package AppImage
-        shell: bash
-        run: |
-          set -euo pipefail
-          package=Tasia-Viewer-linux-x64
-          stage=Tasia-Viewer.AppDir
-          rm -rf "$stage"
-          mkdir -p "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/1024x1024/apps"
-          cp -a "$package/." "$stage/usr/bin/"
-          test -x "$stage/usr/bin/tasia-viewer"
-          test -f "$stage/usr/bin/tasia-viewer.desktop"
-          test -f "$stage/usr/bin/tasia-viewer.png"
-          install -m 0644 "$stage/usr/bin/tasia-viewer.desktop" "$stage/tasia-viewer.desktop"
-          install -m 0644 "$stage/usr/bin/tasia-viewer.png" "$stage/tasia-viewer.png"
-          install -m 0644 "$stage/usr/bin/tasia-viewer.desktop" "$stage/usr/share/applications/tasia-viewer.desktop"
-          install -m 0644 "$stage/usr/bin/tasia-viewer.png" "$stage/usr/share/icons/hicolor/1024x1024/apps/tasia-viewer.png"
-          cat > "$stage/AppRun" <<'APPRUN'
-          #!/bin/sh
-          HERE="$(dirname "$(readlink -f "$0")")"
-          cd "$HERE/usr/bin" || exit 1
-          exec "$HERE/usr/bin/tasia-viewer" "$@"
-          APPRUN
-          chmod 0755 "$stage/AppRun" "$stage/usr/bin/tasia-viewer"
-          version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$package/aurora-install.json")"
-          test -n "$version"
-          appimage="Tasia-Viewer-v${version}-linux-x64.AppImage"
-          curl --fail --silent --show-error --location --retry 3 --output appimagetool.AppImage \
-            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod 0755 appimagetool.AppImage
-          # The runners have no FUSE: unpack appimagetool with its own runtime
-          # (--appimage-extract needs no mount) and run the unpacked tool.
-          ./appimagetool.AppImage --appimage-extract > /dev/null
-          test -x squashfs-root/AppRun
-          ARCH=x86_64 ./squashfs-root/AppRun --no-appstream "$stage" "$appimage"
-          test -s "$appimage"
-          sha256sum "$appimage" > "$appimage.sha256"
-      - name: Upload candidate to Tasia test storage
-        if: inputs.upload
-        shell: bash
-        env:
-          STORAGE_URL: ${{ secrets.STORAGE_URL }}
-          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${STORAGE_URL:?Missing STORAGE_URL}"
-          : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
-          [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
-          shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
-          (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
-          for file in "${files[@]}"; do
-            curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: nightly" \
-              -H "X-Storage-Product: Tasia-Viewer" \
-              --upload-file "$file" \
-              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
-            printf 'Uploaded candidate: %s\n' "$file" >> "$GITHUB_STEP_SUMMARY"
+          set -eu
+          log="$RUNNER_TEMP/viewer-tests.log"
+          if ! cargo test --locked -p aurora-viewer -- admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard >"$log" 2>&1; then
+            grep -A6 -E '^error(\[E[0-9]+\])?:|^test [a-zA-Z0-9_:]+ \.\.\. FAILED|^test result:' "$log" | head -100 || true
+            exit 1
+          fi
+          grep -E '^test [a-zA-Z0-9_:]+ \.\.\. ok|^test result:' "$log"
+          for test in admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard; do
+            grep -q "^test .*$test.* ... ok" "$log"
           done
-
-  macos-x64:
-    needs: storage-preflight
-    name: macOS x64
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
-          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
-          persist-credentials: false
-          path: source
-          fetch-depth: 0
-      - uses: actions/checkout@v7
-        with:
-          repository: tasia-ai/tasia-playground
-          ref: main
-          persist-credentials: false
-          path: playground
-      - name: Rust stable and target
-        run: rustup update stable --no-self-update && rustup target add x86_64-apple-darwin
-      - name: Build
-        working-directory: source
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: debuginfo
-        run: cargo build --release --locked --target x86_64-apple-darwin -p aurora-viewer
-      - name: Package app
-        shell: bash
-        run: |
-          set -euo pipefail
-          exe=source/target/x86_64-apple-darwin/release/tasia-viewer
-          pwsh -NoProfile -File source/scripts/package-macos.ps1 -Exe "$exe" -Out "Tasia Viewer.app" -Source source
-          codesign --force --sign - "Tasia Viewer.app"
-          codesign --verify --strict "Tasia Viewer.app"
-          ditto -c -k --keepParent "Tasia Viewer.app" Tasia-Viewer-macos-x64.zip
-          shasum -a 256 Tasia-Viewer-macos-x64.zip > Tasia-Viewer-macos-x64.zip.sha256
-      - name: Upload candidate to Tasia test storage
-        if: inputs.upload
-        shell: bash
-        env:
-          STORAGE_URL: ${{ secrets.STORAGE_URL }}
-          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${STORAGE_URL:?Missing STORAGE_URL}"
-          : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
-          [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
-          shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
-          (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
-          for file in "${files[@]}"; do
-            curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: nightly" \
-              -H "X-Storage-Product: Tasia-Viewer" \
-              --upload-file "$file" \
-              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
-            printf 'Uploaded candidate: %s\n' "$file" >> "$GITHUB_STEP_SUMMARY"
-          done
-
-  macos-arm64:
-    needs: storage-preflight
-    name: macOS arm64
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
-          token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
-          persist-credentials: false
-          path: source
-          fetch-depth: 0
-      - uses: actions/checkout@v7
-        with:
-          repository: tasia-ai/tasia-playground
-          ref: main
-          persist-credentials: false
-          path: playground
-      - name: Rust stable and target
-        run: rustup update stable --no-self-update && rustup target add aarch64-apple-darwin
-      - name: Build
-        working-directory: source
-        env:
-          CARGO_PROFILE_RELEASE_STRIP: debuginfo
-        run: cargo build --release --locked --target aarch64-apple-darwin -p aurora-viewer
-      - name: Package app
-        shell: bash
-        run: |
-          set -euo pipefail
-          exe=source/target/aarch64-apple-darwin/release/tasia-viewer
-          pwsh -NoProfile -File source/scripts/package-macos.ps1 -Exe "$exe" -Out "Tasia Viewer.app" -Source source
-          codesign --force --sign - "Tasia Viewer.app"
-          codesign --verify --strict "Tasia Viewer.app"
-          ditto -c -k --keepParent "Tasia Viewer.app" Tasia-Viewer-macos-arm64.zip
-          shasum -a 256 Tasia-Viewer-macos-arm64.zip > Tasia-Viewer-macos-arm64.zip.sha256
-      - name: Upload candidate to Tasia test storage
-        if: inputs.upload
-        shell: bash
-        env:
-          STORAGE_URL: ${{ secrets.STORAGE_URL }}
-          STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
-        run: |
-          set -euo pipefail
-          : "${STORAGE_URL:?Missing STORAGE_URL}"
-          : "${STORAGE_TOKEN:?Missing STORAGE_TOKEN}"
-          [[ "$STORAGE_URL" == https://* ]] || { echo 'Storage must use HTTPS'; exit 1; }
-          shopt -s nullglob
-          files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
-          (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
-          for file in "${files[@]}"; do
-            curl --fail-with-body --silent --show-error \
-              -H "Authorization: Bearer $STORAGE_TOKEN" \
-              -H "X-Storage-Branch: nightly" \
-              -H "X-Storage-Product: Tasia-Viewer" \
-              --upload-file "$file" \
-              "${STORAGE_URL%/}/artifacts/$GITHUB_REPOSITORY/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$file" > /dev/null
-            printf 'Uploaded candidate: %s\n' "$file" >> "$GITHUB_STEP_SUMMARY"
-          done
-
