@@ -1,25 +1,23 @@
-name: Tasia Viewer platform builds
+name: Tasia Viewer Admin Nightly • c097ae06
 
 on:
-  workflow_dispatch:
-    inputs:
-      upload:
-        description: Upload candidate packages to private test storage (Nightly)
-        type: boolean
-        default: false
+  push:
+    branches: [build/tasia-admin-nightly-c097ae06]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   storage-preflight:
+    if: github.event.created
     name: Validate candidate storage configuration
     runs-on: ubuntu-24.04
     steps:
       - name: Check required secrets without exposing them
         shell: bash
         env:
-          UPLOAD: ${{ inputs.upload }}
+          UPLOAD: ${{ true }}
           STORAGE_URL: ${{ secrets.STORAGE_URL }}
           STORAGE_TOKEN: ${{ secrets.STORAGE_TOKEN }}
           SOURCE_TOKEN: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
@@ -40,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
+          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -53,6 +51,21 @@ jobs:
       - name: Build
         working-directory: source
         run: cargo build --release --locked -p aurora-viewer
+      - name: Require matching viewer checks before packaging
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..80}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            case "$result" in
+              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
+              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              *) echo "Matching checks did not pass"; exit 1 ;;
+            esac
+          done
+          exit 1
       - name: Package
         shell: pwsh
         run: |
@@ -69,7 +82,6 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $archive" | Set-Content -LiteralPath "$archive.sha256" -Encoding utf8NoBOM
       - name: Upload candidate to Tasia test storage
-        if: inputs.upload
         shell: bash
         env:
           STORAGE_URL: ${{ secrets.STORAGE_URL }}
@@ -82,6 +94,20 @@ jobs:
           shopt -s nullglob
           files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          sums = list(Path('.').glob('Tasia-Viewer-*.sha256'))
+          if not sums: raise SystemExit('Missing checksum')
+          for path in sums:
+              digest = hashlib.sha256()
+              with path.with_suffix('').open('rb') as binary:
+                  for block in iter(lambda: binary.read(1048576), b''):
+                      digest.update(block)
+              if digest.hexdigest() != path.read_text(encoding='utf-8-sig').strip().split()[0]:
+                  raise SystemExit('Checksum mismatch')
+              print('Verified', path.name, digest.hexdigest())
+          PY
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
@@ -100,7 +126,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
+          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -114,6 +140,21 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: cargo build --release --locked -p aurora-viewer
+      - name: Require matching viewer checks before packaging
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..80}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            case "$result" in
+              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
+              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              *) echo "Matching checks did not pass"; exit 1 ;;
+            esac
+          done
+          exit 1
       - name: Package
         shell: pwsh
         run: |
@@ -162,7 +203,6 @@ jobs:
           test -s "$appimage"
           sha256sum "$appimage" > "$appimage.sha256"
       - name: Upload candidate to Tasia test storage
-        if: inputs.upload
         shell: bash
         env:
           STORAGE_URL: ${{ secrets.STORAGE_URL }}
@@ -175,6 +215,20 @@ jobs:
           shopt -s nullglob
           files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          sums = list(Path('.').glob('Tasia-Viewer-*.sha256'))
+          if not sums: raise SystemExit('Missing checksum')
+          for path in sums:
+              digest = hashlib.sha256()
+              with path.with_suffix('').open('rb') as binary:
+                  for block in iter(lambda: binary.read(1048576), b''):
+                      digest.update(block)
+              if digest.hexdigest() != path.read_text(encoding='utf-8-sig').strip().split()[0]:
+                  raise SystemExit('Checksum mismatch')
+              print('Verified', path.name, digest.hexdigest())
+          PY
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
@@ -193,7 +247,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
+          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -211,6 +265,21 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: cargo build --release --locked --target x86_64-apple-darwin -p aurora-viewer
+      - name: Require matching viewer checks before packaging
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..80}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            case "$result" in
+              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
+              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              *) echo "Matching checks did not pass"; exit 1 ;;
+            esac
+          done
+          exit 1
       - name: Package app
         shell: bash
         run: |
@@ -222,7 +291,6 @@ jobs:
           ditto -c -k --keepParent "Tasia Viewer.app" Tasia-Viewer-macos-x64.zip
           shasum -a 256 Tasia-Viewer-macos-x64.zip > Tasia-Viewer-macos-x64.zip.sha256
       - name: Upload candidate to Tasia test storage
-        if: inputs.upload
         shell: bash
         env:
           STORAGE_URL: ${{ secrets.STORAGE_URL }}
@@ -235,6 +303,20 @@ jobs:
           shopt -s nullglob
           files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          sums = list(Path('.').glob('Tasia-Viewer-*.sha256'))
+          if not sums: raise SystemExit('Missing checksum')
+          for path in sums:
+              digest = hashlib.sha256()
+              with path.with_suffix('').open('rb') as binary:
+                  for block in iter(lambda: binary.read(1048576), b''):
+                      digest.update(block)
+              if digest.hexdigest() != path.read_text(encoding='utf-8-sig').strip().split()[0]:
+                  raise SystemExit('Checksum mismatch')
+              print('Verified', path.name, digest.hexdigest())
+          PY
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
@@ -253,7 +335,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: 1e24c774244673898690cef0d2c918a1444d541b
+          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -271,6 +353,21 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
         run: cargo build --release --locked --target aarch64-apple-darwin -p aurora-viewer
+      - name: Require matching viewer checks before packaging
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..80}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            case "$result" in
+              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
+              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              *) echo "Matching checks did not pass"; exit 1 ;;
+            esac
+          done
+          exit 1
       - name: Package app
         shell: bash
         run: |
@@ -282,7 +379,6 @@ jobs:
           ditto -c -k --keepParent "Tasia Viewer.app" Tasia-Viewer-macos-arm64.zip
           shasum -a 256 Tasia-Viewer-macos-arm64.zip > Tasia-Viewer-macos-arm64.zip.sha256
       - name: Upload candidate to Tasia test storage
-        if: inputs.upload
         shell: bash
         env:
           STORAGE_URL: ${{ secrets.STORAGE_URL }}
@@ -295,6 +391,20 @@ jobs:
           shopt -s nullglob
           files=(Tasia-Viewer-*.zip Tasia-Viewer-*.tar.gz Tasia-Viewer-*.AppImage Tasia-Viewer-*.sha256)
           (( ${#files[@]} >= 2 )) || { echo 'Package or checksum missing'; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          sums = list(Path('.').glob('Tasia-Viewer-*.sha256'))
+          if not sums: raise SystemExit('Missing checksum')
+          for path in sums:
+              digest = hashlib.sha256()
+              with path.with_suffix('').open('rb') as binary:
+                  for block in iter(lambda: binary.read(1048576), b''):
+                      digest.update(block)
+              if digest.hexdigest() != path.read_text(encoding='utf-8-sig').strip().split()[0]:
+                  raise SystemExit('Checksum mismatch')
+              print('Verified', path.name, digest.hexdigest())
+          PY
           for file in "${files[@]}"; do
             curl --fail-with-body --silent --show-error \
               -H "Authorization: Bearer $STORAGE_TOKEN" \
