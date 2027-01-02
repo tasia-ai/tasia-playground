@@ -1,8 +1,8 @@
-name: Tasia Viewer Admin Nightly • c097ae06
+name: Tasia Viewer Admin + IM Security Nightly • be2167f9
 
 on:
   push:
-    branches: [build/tasia-admin-nightly-c097ae06]
+    branches: [build/tasia-im-nightly-be2167f9]
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
+          ref: be2167f9fc142e2bd6090bb927ed09e77bf67db6
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -58,10 +58,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in {1..80}; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53230496739" --jq '.head_sha + ":" + (.conclusion // "pending")')
             case "$result" in
-              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
-              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:success) exit 0 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:pending) sleep 30 ;;
               *) echo "Matching checks did not pass"; exit 1 ;;
             esac
           done
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
+          ref: be2167f9fc142e2bd6090bb927ed09e77bf67db6
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -147,10 +147,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in {1..80}; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53230496739" --jq '.head_sha + ":" + (.conclusion // "pending")')
             case "$result" in
-              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
-              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:success) exit 0 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:pending) sleep 30 ;;
               *) echo "Matching checks did not pass"; exit 1 ;;
             esac
           done
@@ -247,7 +247,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
+          ref: be2167f9fc142e2bd6090bb927ed09e77bf67db6
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -272,10 +272,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in {1..80}; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53230496739" --jq '.head_sha + ":" + (.conclusion // "pending")')
             case "$result" in
-              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
-              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:success) exit 0 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:pending) sleep 30 ;;
               *) echo "Matching checks did not pass"; exit 1 ;;
             esac
           done
@@ -335,7 +335,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
+          ref: be2167f9fc142e2bd6090bb927ed09e77bf67db6
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -360,10 +360,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in {1..80}; do
-            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53154753727" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53230496739" --jq '.head_sha + ":" + (.conclusion // "pending")')
             case "$result" in
-              fa52799acab38b9cf690033f105bb0c3fc77f384:success) exit 0 ;;
-              fa52799acab38b9cf690033f105bb0c3fc77f384:pending) sleep 30 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:success) exit 0 ;;
+              be13a13192f1c8003ae214bad85bf8e9364f448f:pending) sleep 30 ;;
               *) echo "Matching checks did not pass"; exit 1 ;;
             esac
           done
