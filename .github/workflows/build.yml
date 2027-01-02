@@ -1,7 +1,7 @@
-name: Tasia admin and viewer regression checks
+name: Tasia opt-in IM security and viewer regression checks
 on:
   push:
-    branches: [ci/tasia-grid-c097ae06]
+    branches: [ci/im-security-be2167f9]
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: tasia-ai/tasia-rust
-          ref: c097ae0691ddd917a2fcc24152bb4f46119f82a1
+          ref: be2167f9fc142e2bd6090bb927ed09e77bf67db6
           token: ${{ secrets.TASIA_SOURCE_READ_TOKEN }}
           persist-credentials: false
           path: source
@@ -29,11 +29,11 @@ jobs:
         run: |
           set -eu
           log="$RUNNER_TEMP/viewer-tests.log"
-          if ! cargo test --locked -p aurora-viewer -- grid_admin_bounds admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard >"$log" 2>&1; then
-            grep -A8 -E '^error(\[E[0-9]+\])?:|^test [a-zA-Z0-9_:]+ \.\.\. FAILED|^test result:' "$log" | head -160 || true
+          if ! cargo test --locked -p aurora-viewer -- im_security_ grid_admin_bounds admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard >"$log" 2>&1; then
+            grep -A10 -E '^error(\[E[0-9]+\])?:|^test [a-zA-Z0-9_:]+ \.\.\. FAILED|^test result:' "$log" | head -160 || true
             exit 1
           fi
           grep -E '^test [a-zA-Z0-9_:]+ \.\.\. ok|^test result:' "$log"
-          for test in grid_admin_bounds admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard; do
+          for test in im_security_ grid_admin_bounds admin_catalogue admin_rows_require moved_menu_commands sl_limit_respects sl_outfits_obey sl_attachment_limit_defaults combined_outfits_enforce memory_guard; do
             grep -q "^test .*$test.* ... ok" "$log"
           done
